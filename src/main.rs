@@ -10,6 +10,7 @@ use misc_types::{Rectangle, Pixels, WorkspaceState};
 
 // This needs to be implemented here so that we can use the State struct (casted from a void *)
 // Sorry for all the unsafe code but I can't be bothered to make a proper safe wrapper
+// TODO: make a safe wrapper lol
 fn render_pixels(pixels: Pixels, state: *mut State) {
     let (width, height) = (unsafe { (*pixels)[0].len() }, pixels.len());
 

@@ -13,6 +13,8 @@
 #include <stdio.h>
 #include "client.h"
 
+#define UNUSED(var) var __attribute__((unused))
+
 // Shared memory support code (I have no idea what any of this does)
 static void randname(char *buf) {
     struct timespec ts;
@@ -71,7 +73,7 @@ struct client_state {
     bool closed;
 };
 
-static void wl_buffer_release(void *data, struct wl_buffer *wl_buffer) {
+static void wl_buffer_release(void *UNUSED(data), struct wl_buffer *wl_buffer) {
     // Sent by the compositor when it's no longer using this buffer
     wl_buffer_destroy(wl_buffer);
 }
@@ -131,7 +133,7 @@ static void zwlr_layer_surface_v1_configure(
     client_state->height = height;
 }
 
-static void zwlr_layer_surface_v1_closed(void *data, struct zwlr_layer_surface_v1 *zwlr_layer_surface_v1) {
+static void zwlr_layer_surface_v1_closed(void *data, struct zwlr_layer_surface_v1 *UNUSED(zwlr_layer_surface_v1)) {
     ClientState *client_state = data;
     client_state->closed = true;
 }
@@ -178,7 +180,7 @@ static void registry_global(
     struct wl_registry *wl_registry,
     uint32_t name,
     const char *interface,
-    uint32_t version
+    uint32_t UNUSED(version)
 ) {
     ClientState *client_state = data;
     if (strcmp(interface, wl_shm_interface.name) == 0) {
@@ -190,7 +192,7 @@ static void registry_global(
     }
 }
 
-static void registry_global_remove(void *data, struct wl_registry *registry, uint32_t name) {
+static void registry_global_remove(void *UNUSED(data), struct wl_registry *UNUSED(registry), uint32_t UNUSED(name)) {
     // Intentionally empty
     return;
 }
