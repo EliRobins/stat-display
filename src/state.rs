@@ -152,7 +152,7 @@ impl State {
 
         let mut current_x: usize = 0;
         for ch in text.chars() {
-            let (metrics, _) = font.rasterize_subpixel(ch, config::FONT_SIZE as f32);
+            let (metrics, _) = font.rasterize(ch, config::FONT_SIZE as f32);
 
             current_x += metrics.width + config::LETTER_SPACING;
 
@@ -184,18 +184,15 @@ impl State {
 
         let mut current_x = x_coord;
         for ch in text.chars() {
-            let (metrics, bitmap) = font.rasterize_subpixel(ch, config::FONT_SIZE as f32);
+            let (metrics, bitmap) = font.rasterize(ch, config::FONT_SIZE as f32);
 
-            for i in 0 .. bitmap.len() / 3 {
+            for i in 0 .. bitmap.len() {
                 let x = i % metrics.width;
                 let y = i / metrics.width;
 
-                // Get each of the subpixel values
-                let red_overlap   : f32 = bitmap[i * 3] as f32 / 255.0;
-                let green_overlap : f32 = bitmap[i * 3 + 1] as f32 / 255.0;
-                let blue_overlap  : f32 = bitmap[i * 3 + 2] as f32 / 255.0;
-
-                let color = Color::lerp_components(background_color, text_color, (red_overlap, green_overlap, blue_overlap, 0.5));
+                // Interpolate the color based on the value of the pixel
+                let t: f32 = bitmap[i] as f32 / 255.0;
+                let color = Color::lerp(background_color, text_color, t);
 
                 let pixel_x = current_x + x;
                 // Align the pixel's height correctly based on the metrics
