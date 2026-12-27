@@ -40,7 +40,7 @@ const fn square_distance(x1: usize, y1: usize, x2: usize, y2: usize) -> usize {
 
 impl State {
     /// Initializes a new state as shown, with the stats initialized correctly
-    pub fn new() -> crate::stats::Result<Self> {
+    pub fn new() -> Self {
         use crate::stats::{get_workspaces, get_time, get_power, get_volume};
         use crate::config::{format_time, format_power, format_volume, color_time, color_power, color_volume};
 
@@ -49,24 +49,50 @@ impl State {
         // Start the display as shown, instead of being hidden by default
         state.shown = true;
 
-        state.workspaces = get_workspaces()?;
+        state.workspaces = match get_workspaces() {
+            Ok(workspaces) => workspaces,
+            Err(err) => {
+                eprintln!("ERROR GETTING WORKSPACES (initializing): {}", err);
+                let mut workspaces = Vec::new();
+                workspaces.resize_with(config::NUM_WORKSPACES, || WorkspaceState::Empty);
+                workspaces
+            }
+        };
 
-        let time = get_time()?;
+        let time = match get_time() {
+            Ok(t) => t,
+            Err(err) => {
+                eprintln!("ERROR GETTING TIME (initializing): {}", err);
+                (0, 0)
+            }
+        };
         let formatted_time = format_time(time);
         let time_width = state.get_text_width(&formatted_time);
         state.time = (formatted_time, color_time(time), time_width);
 
-        let power = get_power()?;
+        let power = match get_power() {
+            Ok(pow) => pow,
+            Err(err) => {
+                eprintln!("ERROR GETTING POWER (initializing): {}", err);
+                (0, false)
+            },
+        };
         let formatted_power = format_power(power);
         let power_width = state.get_text_width(&formatted_power);
         state.power = (formatted_power, color_power(power), power_width);
 
-        let volume = get_volume()?;
+        let volume = match get_volume() {
+            Ok(vol) => vol,
+            Err(err) => {
+                eprintln!("ERROR GETTING VOLUME (initializing): {}", err);
+                (0, false)
+            }
+        };
         let formatted_volume = format_volume(volume);
         let volume_width = state.get_text_width(&formatted_volume);
         state.volume = (formatted_volume, color_volume(volume), volume_width);
 
-        Ok(state)
+        state
     }
 
     /// Gets the width that a string of text would be displayed as in pixels

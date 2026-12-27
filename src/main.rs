@@ -52,7 +52,7 @@ fn main() -> stats::Result<()> {
         iterator::Signals,
     };
 
-    let mut state = State::new()?;
+    let mut state = State::new();
 
     let config = SurfaceConfig {
         width: state.get_desired_width() as u32, height: state.get_desired_height() as u32,
@@ -92,25 +92,51 @@ fn main() -> stats::Result<()> {
         }
 
         if time_machine.tick_workspaces() {
-            state.workspaces = get_workspaces()?;
+            state.workspaces = match get_workspaces() {
+                Ok(workspaces) => workspaces,
+                Err(err) => {
+                    eprintln!("ERROR GETTING WORKSPACES: {}", err);
+                    let mut workspaces = Vec::new();
+                    workspaces.resize_with(config::NUM_WORKSPACES, || WorkspaceState::Empty);
+                    workspaces
+                }
+            };
         }
 
         if time_machine.tick_time() {
-            let time = get_time()?;
+            let time = match get_time() {
+                Ok(t) => t,
+                Err(err) => {
+                    eprintln!("ERROR GETTING TIME: {}", err);
+                    (0, 0)
+                }
+            };
             let formatted_time = format_time(time);
             let time_width = state.get_text_width(&formatted_time);
             state.time = (formatted_time, color_time(time), time_width);
         }
 
         if time_machine.tick_power() {
-            let power = get_power()?;
+            let power = match get_power() {
+                Ok(pow) => pow,
+                Err(err) => {
+                    eprintln!("ERROR GETTING POWER: {}", err);
+                    (0, false)
+                },
+            };
             let formatted_power = format_power(power);
             let power_width = state.get_text_width(&formatted_power);
             state.power = (formatted_power, color_power(power), power_width);
         }
 
         if time_machine.tick_volume() {
-            let volume = get_volume()?;
+            let volume = match get_volume() {
+                Ok(vol) => vol,
+                Err(err) => {
+                    eprintln!("ERROR GETTING VOLUME: {}", err);
+                    (0, false)
+                }
+            };
             let formatted_volume = format_volume(volume);
             let volume_width = state.get_text_width(&formatted_volume);
             state.volume = (formatted_volume, color_volume(volume), volume_width);
