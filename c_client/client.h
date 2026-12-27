@@ -11,12 +11,16 @@ struct client_state;
 typedef struct client_state ClientState;
 
 typedef struct {
-    int top, right, bottom, left;
+    int top;
+    int right;
+    int bottom;
+    int left;
 } Margins;
 
 typedef struct {
     // Display width and height
-    int width, height;
+    int width;
+    int height;
     // This probably won't affect much, just how the WM might display it
     char *title;
     // Basically the location of the display onscreen, as a bitmap. Possible values: ZWLR_LAYER_SURFACE_V1_ANCHOR_(TOP, RIGHT, BOTTOM, LEFT)
@@ -44,7 +48,7 @@ int get_width(ClientState *client_state);
 // The height of the display
 int get_height(ClientState *client_state);
 
-// This is not implemented in client.c; instead, it is implemented in main.c
+// This is not implemented in client.c
 // Since this is the only function you would ever really have to change, splitting it up makes everything seem a lot simpler than it actually is
 void render_pixels(uint32_t *pixels, int width, int height, void *data);
 

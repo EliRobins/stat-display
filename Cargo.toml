@@ -4,5 +4,10 @@ version = "0.1.0"
 edition = "2024"
 build = "build.rs"
 
+[dependencies]
+signal-hook = "0.4.6"
+time = { version = "0.3.55", features = [ "local-offset" ] }
+timer = { path = "/home/eli/coding/rust/projects/libs/timer" }
+
 [build-dependencies]
 cc = "1.16.0"
