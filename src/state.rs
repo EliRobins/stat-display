@@ -1,8 +1,9 @@
 use crate::config;
 use crate::misc_types::*;
-use std::time::Duration;
 use fontdue::{Font, FontSettings};
 
+/// Wraps a `fontdue::Font` so that `Default` can be implemented with the
+/// correct initial values.
 #[derive(Clone, Debug, Hash)]
 pub struct FontData(Font);
 
@@ -14,15 +15,15 @@ impl Default for FontData {
     }
 }
 
+/// Represents the state of the display.
 #[derive(Clone, Debug, Hash, Default)]
 pub struct State {
     pub display_width: usize,
     pub display_height: usize,
-    pub dt: Duration,
     pub shown: bool,
     pub font_data: FontData,
     pub workspaces: Vec<WorkspaceState>,
-    // Storing the string, color, and text width instead of the actual value for efficiency
+    // Stores the string, color, and text width instead of the actual value for efficiency
     pub power: (String, Color, usize),
     pub time: (String, Color, usize),
     pub volume: (String, Color, usize),
@@ -30,16 +31,44 @@ pub struct State {
     pub new_widths: Option<(usize, usize, usize)>,
 }
 
-const fn square(x: usize) -> usize {
-    x * x
+const fn square_distance((x1, y1): (f32, f32), (x2, y2): (f32, f32)) -> f32 {
+    (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
 }
 
-const fn square_distance(x1: usize, y1: usize, x2: usize, y2: usize) -> usize {
-    square((x2 as isize - x1 as isize).unsigned_abs()) + square((y2 as isize - y1 as isize).unsigned_abs())
+fn sample_point((x1, y1): (usize, usize), (x2, y2): (usize, usize), radius: usize, samples: usize) -> f32 {
+    let square_radius = (radius * radius) as f32;
+
+    let mut num_inside: usize = 0;
+    for x in 0..samples {
+        for y in 0..samples {
+            let offset_x = x as f32 / samples as f32 - 0.5;
+            let offset_y = y as f32 / samples as f32 - 0.5;
+            let square_dist = square_distance((x1 as f32 + offset_x, y1 as f32 + offset_y), (x2 as f32, y2 as f32));
+            if square_dist < square_radius {
+                num_inside += 1;
+            }
+        }
+    }
+    num_inside as f32 / (samples * samples) as f32
 }
 
 impl State {
-    /// Initializes a new state as shown, with the stats initialized correctly
+    /// Initializes a new state. The state has shown set to `true` by default.
+    ///
+    /// This function also initializes each of the states stats fields
+    /// (`workspaces`, `time`, `power`, `volume`) based on their appropriate values.
+    ///
+    /// Upon failure, an error message is printed and a default value is chosen.
+    /// # Failure Defaults
+    ///
+    /// * For the `workspaces` field, the default value is a `Vec<WorkspaceState>`
+    ///   filled with `WorkspaceState::Empty`
+    /// * For the `time` field, the default value is `(0, 0)`, which corresponds to
+    ///   12:00 AM.
+    /// * For the `power` field, the default value is `(0, false)`, which corresponds
+    ///   to a non-charging battery at 0% charge
+    /// * For the `volume` field, the default value is `(0, false)`, which corresponds
+    ///   to a muted speaker at 0% volume
     pub fn new() -> Self {
         use crate::stats::{get_workspaces, get_time, get_power, get_volume};
         use crate::config::{format_time, format_power, format_volume, color_time, color_power, color_volume};
@@ -95,7 +124,15 @@ impl State {
         state
     }
 
-    /// Gets the width that a string of text would be displayed as in pixels
+    /// Returns the width that a string of text would be displayed as in pixels, based on
+    /// the font stored, `crate::config::FONT_SIZE`, `crate::config::LETTER_SPACING`,
+    /// and `crate::config::SPACE_WIDTH`.
+    /// # Arguments
+    ///
+    /// * `text` - The text to print.
+    /// # Returns
+    ///
+    /// * `usize` - The width in pixels of the text.
     pub fn get_text_width(&self, text: &str) -> usize {
         let font = &self.font_data.0;
 
@@ -105,16 +142,30 @@ impl State {
 
             current_x += metrics.width + config::LETTER_SPACING;
 
+            // Since the space character doesn't get processed with a width, we have to add it ourselves
             if ch == ' ' {
                 current_x += config::SPACE_WIDTH;
             }
         }
 
+        // Subtract the additional `config::LETTER_SPACING` that was added on at the end
         current_x.saturating_sub(config::LETTER_SPACING)
     }
 
-    /// Draws text to the screen and returns its width
-    pub fn draw_text(&self, pixels: Pixels, (x_coord, y_coord): (usize, usize), text: &str, text_color: Color, background_color: Color) -> usize {
+    /// Draws text to a pixel buffer in a certain color, on a certain background color.
+    /// Returns the width in pixels of the text drawn.
+    /// # Arguments
+    ///
+    /// * `pixels` - The pixel buffer to draw onto.
+    /// * `(x_coord, y_coord)` - The coordinates in the pixel buffer to draw the top-left
+    ///   of the text at.
+    /// * `text` - The text to draw.
+    /// * `text_color` - The color of the text.
+    /// * `background_color` - The color of the background.
+    /// # Returns
+    ///
+    /// * `usize` - The width in pixels of the text drawn.
+    fn draw_text(&self, pixels: Pixels, (x_coord, y_coord): (usize, usize), text: &str, text_color: Color, background_color: Color) -> usize {
         let font = &self.font_data.0;
 
         let mut current_x = x_coord;
@@ -125,6 +176,7 @@ impl State {
                 let x = i % metrics.width;
                 let y = i / metrics.width;
 
+                // Get each of the subpixel values
                 let red_overlap   : f32 = bitmap[i * 3] as f32 / 255.0;
                 let green_overlap : f32 = bitmap[i * 3 + 1] as f32 / 255.0;
                 let blue_overlap  : f32 = bitmap[i * 3 + 2] as f32 / 255.0;
@@ -132,7 +184,7 @@ impl State {
                 let Color(color) = Color::lerp_components(background_color, text_color, (red_overlap, green_overlap, blue_overlap, 0.5));
 
                 let pixel_x = current_x + x;
-                // This is some sorcery right here
+                // Align the pixel's height correctly based on the metrics
                 let pixel_y = (y_coord + y) as i32 - metrics.ymin + config::FONT_SIZE as i32 - metrics.height as i32;
 
                 if pixel_x < self.display_width && (pixel_y as usize) < self.display_height {
@@ -144,15 +196,23 @@ impl State {
 
             current_x += metrics.width + config::LETTER_SPACING;
 
+            // Since the space character doesn't get processed with a width, we have to add it ourselves
             if ch == ' ' {
                 current_x += config::SPACE_WIDTH;
             }
         }
 
+        // Offset the `current_x` value by the starting `x_coord`, then subtract the
+        // additional `config::LETTER_SPACING` that was added on at the end
         (current_x - x_coord).saturating_sub(config::LETTER_SPACING)
     }
 
-    /// This draws a rectangle in a certain color
+    /// Draws a rectangle to a pixel buffer in a certain color.
+    /// # Arguments
+    ///
+    /// * `pixels` - The pixel buffer to draw the rectangle onto.
+    /// * `rect` - The rectangle to draw onto the pixel buffer.
+    /// * `color` - The color (ARGB) to draw the rectangle in.
     pub fn draw_rect(&self, pixels: Pixels, rect: Rectangle, Color(color): Color) {
         for y in rect.top_left.1..rect.bottom_right.1 {
             for x in rect.top_left.0..rect.bottom_right.0 {
@@ -161,9 +221,15 @@ impl State {
         }
     }
 
-    /// This draws the inital border around the edges of the display (some will be overwritten by the circles)
-    pub fn draw_border(&self, pixels: Pixels, thickness: usize, Color(color): Color) {
-        // If thickness is too large, the function won't work as intended
+    /// Draws a rectangular border to a pixel buffer in a certain color. The border
+    /// goes around the entire boundary of the pixel buffer.
+    /// # Arguments
+    ///
+    /// * `pixels` - The pixel buffer to draw the border onto.
+    /// * `thickness` - The thickness of the border in pixels.
+    /// * `color` - The color (ARGB) to draw to border in.
+    fn draw_border(&self, pixels: Pixels, thickness: usize, Color(color): Color) {
+        // Ensure that the thickness is not too large
         if !(thickness < self.display_width / 2 && thickness < self.display_height / 2) {
             return;
         }
@@ -193,9 +259,17 @@ impl State {
         }
     }
 
-    /// This draws the outside of a circle bounded in a square; the part of the square not in the circle. On the boundary, it draws a border
-    /// It does this four times, for each corner of a rectangle
-    pub fn draw_bordered_circles(&self, pixels: Pixels, rect: Rectangle, radius: usize, thickness: usize, Color(border_color): Color, Color(outside_color): Color) {
+    /// Rounds each of the corners of a rectangle in a pixel buffer.
+    /// # Arguments
+    ///
+    /// * `pixels` - The pixel buffer to draw the rectangle rounding onto.
+    /// * `rect` - The rectangle to round the corners of.
+    /// * `radius` - The radius for the rounding circle at each of the corners.
+    /// * `thickness` - The thickness of the border on the corner rounding.
+    /// * `inside_color` - The color of the interior of the rectangle being rounded.
+    /// * `border_color` - The color of the border of the rectangle being rounded.
+    /// * `outside_color` - The color of the exterior of the rectangle being rounded.
+    fn draw_corner_rounding(&self, pixels: Pixels, rect: Rectangle, radius: usize, thickness: usize, (inside_color, border_color, outside_color): (Color, Color, Color)) {
         let outer_radius = radius + thickness;
 
         // If radius or thickness is too large, the function won't work as intended, so we have to check that the circles won't overlap
@@ -203,139 +277,141 @@ impl State {
             return;
         }
 
-        let square_radius: usize = square(radius);
-        let square_outer_radius: usize = square(outer_radius);
-        
         for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
-                let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1);
-                if square_dist < square_radius {
+                let t_inner = sample_point((x, y), (rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1), radius, config::ANTIALIASING_SAMPLES);
+                let t_outer = sample_point((x, y), (rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1), outer_radius, config::ANTIALIASING_SAMPLES);
+                if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
-                } else if square_dist < square_outer_radius {
-                    unsafe { (*(*pixels)[y])[x] = border_color; }
+                } else if 0.0 < t_inner && t_inner < 1.0 {
+                    let Color(color) = Color::lerp(border_color, inside_color, t_inner);
+                    unsafe { (*(*pixels)[y])[x] = color; }
                 } else {
-                    unsafe { (*(*pixels)[y])[x] = outside_color; }
+                    let Color(color) = Color::lerp(outside_color, border_color, t_outer);
+                    unsafe { (*(*pixels)[y])[x] = color; }
                 }
             }
         }
 
         for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
-                let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1);
-                if square_dist < square_radius {
+                let t_inner = sample_point((x, y), (rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1), radius, config::ANTIALIASING_SAMPLES);
+                let t_outer = sample_point((x, y), (rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1), outer_radius, config::ANTIALIASING_SAMPLES);
+                if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
-                } else if square_dist < square_outer_radius {
-                    unsafe { (*(*pixels)[y])[x] = border_color; }
+                } else if 0.0 < t_inner && t_inner < 1.0 {
+                    let Color(color) = Color::lerp(border_color, inside_color, t_inner);
+                    unsafe { (*(*pixels)[y])[x] = color; }
                 } else {
-                    unsafe { (*(*pixels)[y])[x] = outside_color; }
+                    let Color(color) = Color::lerp(outside_color, border_color, t_outer);
+                    unsafe { (*(*pixels)[y])[x] = color; }
                 }
             }
         }
 
         for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
-                let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius);
-                if square_dist < square_radius {
+                let t_inner = sample_point((x, y), (rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius), radius, config::ANTIALIASING_SAMPLES);
+                let t_outer = sample_point((x, y), (rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius), outer_radius, config::ANTIALIASING_SAMPLES);
+                if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
-                } else if square_dist < square_outer_radius {
-                    unsafe { (*(*pixels)[y])[x] = border_color; }
+                } else if 0.0 < t_inner && t_inner < 1.0 {
+                    let Color(color) = Color::lerp(border_color, inside_color, t_inner);
+                    unsafe { (*(*pixels)[y])[x] = color; }
                 } else {
-                    unsafe { (*(*pixels)[y])[x] = outside_color; }
+                    let Color(color) = Color::lerp(outside_color, border_color, t_outer);
+                    unsafe { (*(*pixels)[y])[x] = color; }
                 }
             }
         }
 
         for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
-                let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius);
-                if square_dist < square_radius {
+                let t_inner = sample_point((x, y), (rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius), radius, config::ANTIALIASING_SAMPLES);
+                let t_outer = sample_point((x, y), (rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius), outer_radius, config::ANTIALIASING_SAMPLES);
+                if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
-                } else if square_dist < square_outer_radius {
-                    unsafe { (*(*pixels)[y])[x] = border_color; }
+                } else if 0.0 < t_inner && t_inner < 1.0 {
+                    let Color(color) = Color::lerp(border_color, inside_color, t_inner);
+                    unsafe { (*(*pixels)[y])[x] = color; }
                 } else {
-                    unsafe { (*(*pixels)[y])[x] = outside_color; }
+                    let Color(color) = Color::lerp(outside_color, border_color, t_outer);
+                    unsafe { (*(*pixels)[y])[x] = color; }
                 }
             }
         }
     }
 
-    /// This draws the outside of a circle bounded in a square; the part of the square not in the circle. On the boundary, it draws a border
-    /// It does this four times, for each corner of a rectangle
-    /// TODO make the borders look nicer please, probably with subpixel coloring
-    pub fn draw_bubble_circles(&self, pixels: Pixels, rect: Rectangle, radius: usize, thickness: usize, inside_color: Color, outside_color: Color) {
-        let outer_radius = radius + thickness;
-
+    /// Rounds each of the corners of a bubble in a pixel buffer.
+    /// # Arguments
+    ///
+    /// * `pixels` - The pixel buffer to draw the bubble rounding onto.
+    /// * `rect` - The bubble rectangle to round the corners of.
+    /// * `radius` - The radius for the rounding circle at each of the corners.
+    /// * `inside_color` - The color of the interior of the bubble being rounded.
+    /// * `outside_color` - The color of the exterior of the bubble being rounded.
+    fn draw_bubble_rounding(&self, pixels: Pixels, rect: Rectangle, radius: usize, inside_color: Color, outside_color: Color) {
         // If radius or thickness is too large, the function won't work as intended, so we have to check that the circles won't overlap
-        if !(outer_radius < self.display_width / 2 && outer_radius < self.display_height / 2) {
+        if !(radius < self.display_width / 2 && radius < self.display_height / 2) {
             return;
         }
-
-        let square_radius: usize = square(radius);
-        let square_outer_radius: usize = square(outer_radius);
         
-        for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
-            for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
-                let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1);
-                if square_dist < square_radius {
-                    continue;
-                } else if square_dist < square_outer_radius {
-                    unsafe { (*(*pixels)[y])[x] = inside_color.0; }
-                } else {
-                    unsafe { (*(*pixels)[y])[x] = outside_color.0; }
-                }
+        for y in rect.top_left.1 .. rect.top_left.1 + radius {
+            for x in rect.top_left.0 .. rect.top_left.0 + radius {
+                let t = sample_point((x, y), (rect.top_left.0 + radius - 1, rect.top_left.1 + radius - 1), radius, config::ANTIALIASING_SAMPLES);
+                let Color(color) = Color::lerp(outside_color, inside_color, t);
+                unsafe { (*(*pixels)[y])[x] = color; }
             }
         }
 
-        for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
-            for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
-                let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1);
-                if square_dist < square_radius {
-                    continue;
-                } else if square_dist < square_outer_radius {
-                    unsafe { (*(*pixels)[y])[x] = inside_color.0; }
-                } else {
-                    unsafe { (*(*pixels)[y])[x] = outside_color.0; }
-                }
+        for y in rect.top_left.1 .. rect.top_left.1 + radius {
+            for x in rect.bottom_right.0 - radius .. rect.bottom_right.0 {
+                let t = sample_point((x, y), (rect.bottom_right.0 - radius, rect.top_left.1 + radius - 1), radius, config::ANTIALIASING_SAMPLES);
+                let Color(color) = Color::lerp(outside_color, inside_color, t);
+                unsafe { (*(*pixels)[y])[x] = color; }
             }
         }
 
-        for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
-            for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
-                let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius);
-                if square_dist < square_radius {
-                    continue;
-                } else if square_dist < square_outer_radius {
-                    unsafe { (*(*pixels)[y])[x] = inside_color.0; }
-                } else {
-                    unsafe { (*(*pixels)[y])[x] = outside_color.0; }
-                }
+        for y in rect.bottom_right.1 - radius .. rect.bottom_right.1 {
+            for x in rect.top_left.0 .. rect.top_left.0 + radius {
+                let t = sample_point((x, y), (rect.top_left.0 + radius - 1, rect.bottom_right.1 - radius), radius, config::ANTIALIASING_SAMPLES);
+                let Color(color) = Color::lerp(outside_color, inside_color, t);
+                unsafe { (*(*pixels)[y])[x] = color; }
             }
         }
 
-        for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
-            for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
-                let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius);
-                if square_dist < square_radius {
-                    continue;
-                } else if square_dist < square_outer_radius {
-                    unsafe { (*(*pixels)[y])[x] = inside_color.0; }
-                } else {
-                    unsafe { (*(*pixels)[y])[x] = outside_color.0; }
-                }
+        for y in rect.bottom_right.1 - radius .. rect.bottom_right.1 {
+            for x in rect.bottom_right.0 - radius .. rect.bottom_right.0 {
+                let t = sample_point((x, y), (rect.bottom_right.0 - radius, rect.bottom_right.1 - radius), radius, config::ANTIALIASING_SAMPLES);
+                let Color(color) = Color::lerp(outside_color, inside_color, t);
+                unsafe { (*(*pixels)[y])[x] = color; }
             }
         }
     }
 
-    /// This draws a workspace bubble
-    pub fn draw_bubble(&self, pixels: Pixels, rect: Rectangle, radius: usize, inside_color: Color, outside_color: Color) {
-        // Draw the inside rect
+    /// Draws an individual bubble with rounding to a pixel buffer.
+    /// # Arguments
+    ///
+    /// * `pixels` - The pixel buffer to draw the bubble onto.
+    /// * `rect` - The bubble rectangle to round the corners of and draw.
+    /// * `inside_color` - The color of the interior of the bubble.
+    /// * `outside_color` - The color of the exterior of the bubble.
+    fn draw_bubble(&self, pixels: Pixels, rect: Rectangle, radius: usize, (inside_color, outside_color): (Color, Color)) {
+        // Draw the initial rectangle for the bubble
         self.draw_rect(pixels, rect, inside_color);
-        // Draw the border circles
-        self.draw_bubble_circles(pixels, rect, radius, 0, inside_color, outside_color);
+        // Round the corners of the bubble
+        self.draw_bubble_rounding(pixels, rect, radius, inside_color, outside_color);
     }
 
-    /// This draws the stats like the time, power, and volume (probably in that order)
-    /// Outputs widths of each of the stats (time, power, volume)
+    /// Draws the stat texts in the order time, power, then volume from left to right
+    /// to a pixel buffer. Returns the widths in pixels of each of the stat texts.
+    /// # Arguments
+    ///
+    /// * `pixels` - The pixel buffer to draw the stat texts onto.
+    /// # Returns
+    ///
+    /// * `(usize, usize, usize)` - The width in pixels of the time text, then the power
+    ///   text, then the volume text.
     pub fn draw_stats(&self, pixels: Pixels) -> (usize, usize, usize) {
         let y_coord: usize = config::PADDING.top;
 
@@ -359,8 +435,13 @@ impl State {
         (time_width, power_width, volume_width)
     }
 
-    /// This draws the workspace bubbles to the display
-    pub fn draw_workspaces(&self, pixels: Pixels, workspaces: &[WorkspaceState]) {
+    /// Draws the workspace bubbles to a pixel buffer.
+    /// # Arguments
+    ///
+    /// * `pixels` - The pixel buffer to draw the workspace bubbles onto.
+    /// * `workspaces` - A slice of `WorkspaceStates` of length `crate::config::NUM_WORKSPACES`
+    ///   representing the states of the relevant workspaces
+    pub fn draw_workspace_bubbles(&self, pixels: Pixels, workspaces: &[WorkspaceState]) {
         let y_coord: usize = config::PADDING.top + config::FONT_SIZE as usize + config::ROW_PADDING;
 
         for (index, workspace) in workspaces.iter().enumerate() {
@@ -374,12 +455,15 @@ impl State {
                 top_left: (x_coord as usize, y_coord),
                 bottom_right: (x_coord as usize + config::WORKSPACE_BUBBLE_WIDTH, y_coord + config::WORKSPACE_BUBBLE_HEIGHT),
             };
-            self.draw_bubble(pixels, rect, config::WORKSPACE_BUBBLE_RADIUS, color, config::BACKGROUND_COLOR);
+            self.draw_bubble(pixels, rect, config::WORKSPACE_BUBBLE_RADIUS, (color, config::BACKGROUND_COLOR));
         }
     }
 
-    /// This draws all of the information to the display, including the current workspace, battery percentage, time, and volume
-    /// Outputs widths of each of the stats (time, power, volume)
+    /// Draws the display, the border, the stat texts, and the workspace bubbles to a
+    /// pixel buffer. Returns the widths in pixels of each of the stat texts.
+    /// # Arguments
+    ///
+    /// * `pixels` - The pixel buffer to draw everything onto.
     pub fn draw_display(&self, pixels: Pixels) -> (usize, usize, usize) {
         let display = Rectangle {
             top_left: (0, 0),
@@ -388,17 +472,21 @@ impl State {
 
         // Fill the display
         self.draw_rect(pixels, display, config::BACKGROUND_COLOR);
-        // Draw the border
+        // Draw the initial rectangular border
         self.draw_border(pixels, config::BORDER_THICKNESS, config::BORDER_COLOR);
-        // Draw circles for the edges of the rectangle
-         self.draw_bordered_circles(pixels, display, config::BORDER_RADIUS, config::BORDER_THICKNESS, config::BORDER_COLOR, config::TRANSPARENT);
-        // Draw the workspaces
-        self.draw_workspaces(pixels, &self.workspaces);
-        // Draw the stats like the time, volume, and power
+        // Round the corners of the border
+         self.draw_corner_rounding(pixels, display, config::BORDER_RADIUS, config::BORDER_THICKNESS, (config::BACKGROUND_COLOR, config::BORDER_COLOR, config::TRANSPARENT));
+        // Draw the workspace bubbles
+        self.draw_workspace_bubbles(pixels, &self.workspaces);
+        // Draw the stats (time, volume, and power)
         self.draw_stats(pixels)
     }
 
-    /// Get the width that the display should be
+    /// Returns the width in pixels that the display should take up based on its padding,
+    /// workspace bubbles, and stat texts.
+    /// # Returns
+    ///
+    /// * `usize` - The width in pixels that the display should take up.
     pub fn get_desired_width(&self) -> usize {
         let sides = config::PADDING.left + config::PADDING.right;
         let time_text = self.time.2;
@@ -409,7 +497,11 @@ impl State {
         sides + usize::max(time_text + power_text + volume_text + text_padding, bubbles)
     }
 
-    /// Get the height that the display should be
+    /// Returns the height in pixels that the display should take up based on its padding,
+    /// workspace bubbles, and stat texts.
+    /// # Returns
+    ///
+    /// * `usize` - The height in pixels that the display should take up.
     pub fn get_desired_height(&self) -> usize {
         let sides = config::PADDING.top + config::PADDING.bottom;
         let text = config::FONT_SIZE as usize;

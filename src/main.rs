@@ -10,7 +10,7 @@ use misc_types::{Rectangle, Pixels, WorkspaceState};
 
 // This needs to be implemented here so that we can use the State struct (casted from a void *)
 // Sorry for all the unsafe code but I can't be bothered to make a proper safe wrapper
-// TODO: make a safe wrapper lol
+// TODO: make a safe, idiomatic wrapper
 fn render_pixels(pixels: Pixels, state: *mut State) {
     let (width, height) = (unsafe { (*pixels)[0].len() }, pixels.len());
 
@@ -85,8 +85,6 @@ fn main() -> stats::Result<()> {
     });
 
     while client_state.display_dispatch() {
-        state.dt = client_state.get_dt();
-
         // If SIGUSR1 was received, toggle visibility
         if let Ok(()) = rx.try_recv() {
             state.shown = !state.shown;
