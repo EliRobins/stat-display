@@ -27,7 +27,7 @@ pub struct State {
     pub power: (String, Color, usize),
     pub time: (String, Color, usize),
     pub volume: (String, Color, usize),
-    // This is for if the display is resized (time, power, volume)
+    // This is for if the display is resized, in the order (time, power, volume)
     pub new_widths: Option<(usize, usize, usize)>,
 }
 
@@ -35,20 +35,34 @@ const fn square_distance((x1, y1): (f32, f32), (x2, y2): (f32, f32)) -> f32 {
     (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
 }
 
+/// Samples in a grid centered at a the first point of length 1 pixel to check the
+/// distance to the second point. Returns a float representing how many of the samples
+/// were within the distance.
 fn sample_point((x1, y1): (usize, usize), (x2, y2): (usize, usize), radius: usize, samples: usize) -> f32 {
+    // Squared for efficiency with `square_distance`
     let square_radius = (radius * radius) as f32;
 
+    // The number of sample points that were within range
     let mut num_inside: usize = 0;
+
     for x in 0..samples {
         for y in 0..samples {
+            // We need to subtract 0.5 here so that the offsets goes from -0.5 to 0.5
             let offset_x = x as f32 / samples as f32 - 0.5;
             let offset_y = y as f32 / samples as f32 - 0.5;
+
             let square_dist = square_distance((x1 as f32 + offset_x, y1 as f32 + offset_y), (x2 as f32, y2 as f32));
+
+            // If the distance is less than the radius (equivalent), then we should
+            // increment `num_inside` since we've found another point within range
             if square_dist < square_radius {
                 num_inside += 1;
             }
         }
     }
+
+    // We need to divide by `samples * samples` because we're sampling inside a
+    // `samples` by `samples` grid -- we need to square the side length to get the area
     num_inside as f32 / (samples * samples) as f32
 }
 
