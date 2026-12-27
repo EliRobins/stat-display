@@ -126,6 +126,8 @@ fn main() -> stats::Result<()> {
             // We don't need to change the height since it doesn't
             // depend on anything that changes while running it
             client_state.set_size(desired_width as u32, state.display_height as u32);
+
+            state.new_widths = None;
         }
     }
 
