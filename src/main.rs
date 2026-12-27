@@ -69,7 +69,7 @@ fn main() -> stats::Result<()> {
     let mut time_machine = TimeMachine::new(config::WORKSPACES_INTERVAL, config::TIME_INTERVAL, config::VOLUME_INTERVAL, config::POWER_INTERVAL);
 
     // Create a new signal receiver to process the SIGUSR1 signal
-    let mut signals = Signals::new(&[signal::SIGUSR1]).expect("signal creation should work");
+    let mut signals = Signals::new([signal::SIGUSR1]).expect("signal creation should work");
     let handle = signals.handle();
     // Open a channel to send when the signal is received
     let (tx, rx) = channel();

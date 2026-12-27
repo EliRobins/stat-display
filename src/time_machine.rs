@@ -37,27 +37,27 @@ impl TimeMachine {
     /// If it receives a tick, it sends a tick in response and returns true
     /// Otherwise, it does nothing and returns false
     pub fn tick_workspaces(&mut self) -> bool {
-        return tick!(self, workspaces_timer)
+        tick!(self, workspaces_timer)
     }
 
     /// Try to receive a tick from the time timer
     /// If it receives a tick, it sends a tick in response and returns true
     /// Otherwise, it does nothing and returns false
     pub fn tick_time(&mut self) -> bool {
-        return tick!(self, time_timer);
+        tick!(self, time_timer)
     }
 
     /// Try to receive a tick from the volume timer
     /// If it receives a tick, it sends a tick in response and returns true
     /// Otherwise, it does nothing and returns false
     pub fn tick_volume(&mut self) -> bool {
-        return tick!(self, volume_timer);
+        tick!(self, volume_timer)
     }
 
     /// Try to receive a tick from the power timer
     /// If it receives a tick, it sends a tick in response and returns true
     /// Otherwise, it does nothing and returns false
     pub fn tick_power(&mut self) -> bool {
-        return tick!(self, power_timer);
+        tick!(self, power_timer)
     }
 }

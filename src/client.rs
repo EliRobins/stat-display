@@ -10,13 +10,13 @@ pub struct Anchor  {
     pub right: bool,
 }
 
-impl Into<u32> for Anchor {
-    fn into(self) -> u32 {
+impl From<Anchor> for u32 {
+    fn from(anchor: Anchor) -> u32 {
         let mut bitmap = 0;
-        if self.top { bitmap |= 0b0001; }
-        if self.bottom { bitmap |= 0b0010; }
-        if self.left { bitmap |= 0b0100; }
-        if self.right { bitmap |= 0b1000; }
+        if anchor.top { bitmap |= 0b0001; }
+        if anchor.bottom { bitmap |= 0b0010; }
+        if anchor.left { bitmap |= 0b0100; }
+        if anchor.right { bitmap |= 0b1000; }
         bitmap
     }
 }
@@ -29,13 +29,13 @@ pub enum Layer {
     Overlay,
 }
 
-impl Into<u32> for Layer {
-    fn into(self) -> u32 {
-        match self {
-            Self::Background => 0,
-            Self::Bottom => 1,
-            Self::Top => 2,
-            Self::Overlay => 3,
+impl From<Layer> for u32 {
+    fn from(layer: Layer) -> u32 {
+        match layer {
+            Layer::Background => 0,
+            Layer::Bottom => 1,
+            Layer::Top => 2,
+            Layer::Overlay => 3,
         }
     }
 }
@@ -47,12 +47,12 @@ pub enum Interactivity {
     OnDemand,
 }
 
-impl Into<u32> for Interactivity {
-    fn into(self) -> u32 {
-        match self {
-            Self::None => 0,
-            Self::Exclusive => 1,
-            Self::OnDemand => 2,
+impl From<Interactivity> for u32 {
+    fn from(interactivity: Interactivity) -> u32 {
+        match interactivity {
+            Interactivity::None => 0,
+            Interactivity::Exclusive => 1,
+            Interactivity::OnDemand => 2,
         }
     }
 }
@@ -67,16 +67,16 @@ pub struct SurfaceConfig {
     pub interactivity: Interactivity,
 }
 
-impl Into<c_wrapper::SurfaceConfig> for SurfaceConfig {
-    fn into(self) -> c_wrapper::SurfaceConfig {
+impl From<SurfaceConfig> for c_wrapper::SurfaceConfig {
+    fn from(config: SurfaceConfig) -> c_wrapper::SurfaceConfig {
         c_wrapper::SurfaceConfig {
-            width: self.width as ffi::c_int,
-            height: self.height as ffi::c_int,
-            title: self.title.as_ptr() as *const i8,
-            anchor: self.anchor.into(),
-            layer: self.layer.into(),
-            margins: self.margins.into(),
-            interactivity: self.interactivity.into(),
+            width: config.width as ffi::c_int,
+            height: config.height as ffi::c_int,
+            title: config.title.as_ptr() as *const i8,
+            anchor: config.anchor.into(),
+            layer: config.layer.into(),
+            margins: config.margins.into(),
+            interactivity: config.interactivity.into(),
         }
     }
 }
@@ -89,13 +89,13 @@ pub struct Margins {
     pub left: u32,
 }
 
-impl Into<c_wrapper::Margins> for Margins {
-    fn into(self) -> c_wrapper::Margins {
+impl From<Margins> for c_wrapper::Margins {
+    fn from(margins: Margins) -> c_wrapper::Margins {
         c_wrapper::Margins {
-            top: self.top as i32,
-            right: self.right as i32,
-            bottom: self.bottom as i32,
-            left: self.left as i32,
+            top: margins.top as i32,
+            right: margins.right as i32,
+            bottom: margins.bottom as i32,
+            left: margins.left as i32,
         }
     }
 }

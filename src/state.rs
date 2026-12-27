@@ -35,7 +35,7 @@ const fn square(x: usize) -> usize {
 }
 
 const fn square_distance(x1: usize, y1: usize, x2: usize, y2: usize) -> usize {
-    square((x2 as isize - x1 as isize).abs() as usize) + square((y2 as isize - y1 as isize).abs() as usize)
+    square((x2 as isize - x1 as isize).unsigned_abs()) + square((y2 as isize - y1 as isize).unsigned_abs())
 }
 
 impl State {
@@ -44,19 +44,19 @@ impl State {
         use crate::stats::{get_workspaces, get_time, get_power, get_volume};
         use crate::config::{format_time, format_power, format_volume, color_time, color_power, color_volume};
 
-        let mut state = Self::default();
-
-        // Start the display as shown, instead of being hidden by default
-        state.shown = true;
-
-        state.workspaces = match get_workspaces() {
-            Ok(workspaces) => workspaces,
-            Err(err) => {
-                eprintln!("ERROR GETTING WORKSPACES (initializing): {}", err);
-                let mut workspaces = Vec::new();
-                workspaces.resize_with(config::NUM_WORKSPACES, || WorkspaceState::Empty);
-                workspaces
-            }
+        let mut state = Self {
+            // Start the display as shown, instead of being hidden by default
+            shown: true,
+            workspaces: match get_workspaces() {
+                Ok(workspaces) => workspaces,
+                Err(err) => {
+                    eprintln!("ERROR GETTING WORKSPACES (initializing): {}", err);
+                    let mut workspaces = Vec::new();
+                    workspaces.resize_with(config::NUM_WORKSPACES, || WorkspaceState::Empty);
+                    workspaces
+                }
+            },
+            .. Self::default()
         };
 
         let time = match get_time() {
@@ -110,7 +110,7 @@ impl State {
             }
         }
 
-        current_x.checked_sub(config::LETTER_SPACING).unwrap_or(0)
+        current_x.saturating_sub(config::LETTER_SPACING)
     }
 
     /// Draws text to the screen and returns its width
@@ -125,7 +125,7 @@ impl State {
                 let x = i % metrics.width;
                 let y = i / metrics.width;
 
-                let red_overlap   : f32 = bitmap[i * 3 + 0] as f32 / 255.0;
+                let red_overlap   : f32 = bitmap[i * 3] as f32 / 255.0;
                 let green_overlap : f32 = bitmap[i * 3 + 1] as f32 / 255.0;
                 let blue_overlap  : f32 = bitmap[i * 3 + 2] as f32 / 255.0;
 
@@ -135,9 +135,9 @@ impl State {
                 // This is some sorcery right here
                 let pixel_y = (y_coord + y) as i32 - metrics.ymin + config::FONT_SIZE as i32 - metrics.height as i32;
 
-                if (pixel_x as usize) < self.display_width && (pixel_y as usize) < self.display_height {
+                if pixel_x < self.display_width && (pixel_y as usize) < self.display_height {
                     unsafe {
-                        (*(*pixels)[pixel_y as usize])[pixel_x as usize] = color;
+                        (*(*pixels)[pixel_y as usize])[pixel_x] = color;
                     }
                 }
             }
@@ -149,7 +149,7 @@ impl State {
             }
         }
 
-        (current_x - x_coord).checked_sub(config::LETTER_SPACING).unwrap_or(0)
+        (current_x - x_coord).saturating_sub(config::LETTER_SPACING)
     }
 
     /// This draws a rectangle in a certain color
@@ -210,7 +210,7 @@ impl State {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
                 let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1);
                 if square_dist < square_radius {
-                    continue
+                    continue;
                 } else if square_dist < square_outer_radius {
                     unsafe { (*(*pixels)[y])[x] = border_color; }
                 } else {
@@ -223,7 +223,7 @@ impl State {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
                 let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1);
                 if square_dist < square_radius {
-                    continue
+                    continue;
                 } else if square_dist < square_outer_radius {
                     unsafe { (*(*pixels)[y])[x] = border_color; }
                 } else {
@@ -236,7 +236,7 @@ impl State {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
                 let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius);
                 if square_dist < square_radius {
-                    continue
+                    continue;
                 } else if square_dist < square_outer_radius {
                     unsafe { (*(*pixels)[y])[x] = border_color; }
                 } else {
@@ -249,7 +249,7 @@ impl State {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
                 let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius);
                 if square_dist < square_radius {
-                    continue
+                    continue;
                 } else if square_dist < square_outer_radius {
                     unsafe { (*(*pixels)[y])[x] = border_color; }
                 } else {
@@ -277,7 +277,7 @@ impl State {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
                 let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1);
                 if square_dist < square_radius {
-                    continue
+                    continue;
                 } else if square_dist < square_outer_radius {
                     unsafe { (*(*pixels)[y])[x] = inside_color.0; }
                 } else {
@@ -290,7 +290,7 @@ impl State {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
                 let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1);
                 if square_dist < square_radius {
-                    continue
+                    continue;
                 } else if square_dist < square_outer_radius {
                     unsafe { (*(*pixels)[y])[x] = inside_color.0; }
                 } else {
@@ -303,7 +303,7 @@ impl State {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
                 let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius);
                 if square_dist < square_radius {
-                    continue
+                    continue;
                 } else if square_dist < square_outer_radius {
                     unsafe { (*(*pixels)[y])[x] = inside_color.0; }
                 } else {
@@ -316,7 +316,7 @@ impl State {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
                 let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius);
                 if square_dist < square_radius {
-                    continue
+                    continue;
                 } else if square_dist < square_outer_radius {
                     unsafe { (*(*pixels)[y])[x] = inside_color.0; }
                 } else {
@@ -363,9 +363,9 @@ impl State {
     pub fn draw_workspaces(&self, pixels: Pixels, workspaces: &[WorkspaceState]) {
         let y_coord: usize = config::PADDING.top + config::FONT_SIZE as usize + config::ROW_PADDING;
 
-        for i in 0..config::NUM_WORKSPACES {
-            let x_coord: f32 = self.display_width as f32 / 2.0 + (i as f32 - config::NUM_WORKSPACES as f32 / 2.0) * (config::WORKSPACE_BUBBLE_WIDTH + config::WORKSPACE_BUBBLE_PADDING) as f32;
-            let color = match workspaces[i] {
+        for (index, workspace) in workspaces.iter().enumerate() {
+            let x_coord: f32 = self.display_width as f32 / 2.0 + (index as f32 - config::NUM_WORKSPACES as f32 / 2.0) * (config::WORKSPACE_BUBBLE_WIDTH + config::WORKSPACE_BUBBLE_PADDING) as f32;
+            let color = match workspace {
                 WorkspaceState::Active => config::WORKSPACE_ACTIVE_COLOR,
                 WorkspaceState::Inactive => config::WORKSPACE_INACTIVE_COLOR,
                 WorkspaceState::Empty => config::WORKSPACE_EMPTY_COLOR,
@@ -395,9 +395,7 @@ impl State {
         // Draw the workspaces
         self.draw_workspaces(pixels, &self.workspaces);
         // Draw the stats like the time, volume, and power
-        let new_widths = self.draw_stats(pixels);
-
-        new_widths
+        self.draw_stats(pixels)
     }
 
     /// Get the width that the display should be
@@ -406,7 +404,7 @@ impl State {
         let time_text = self.time.2;
         let power_text = self.power.2;
         let volume_text = self.volume.2;
-        let bubbles = config::WORKSPACE_BUBBLE_WIDTH * config::NUM_WORKSPACES + config::WORKSPACE_BUBBLE_PADDING * (config::NUM_WORKSPACES.checked_sub(1).unwrap_or(0));
+        let bubbles = config::WORKSPACE_BUBBLE_WIDTH * config::NUM_WORKSPACES + config::WORKSPACE_BUBBLE_PADDING * (config::NUM_WORKSPACES.saturating_sub(1));
         let text_padding = config::TEXT_PADDING * 2;
         sides + usize::max(time_text + power_text + volume_text + text_padding, bubbles)
     }

@@ -71,7 +71,7 @@ pub const SPACE_WIDTH: usize = 5;
 /// Format the time output from the get_time function as a nice-looking string
 pub fn format_time(time: (u8, u8)) -> String {
     // Making the hour show 12 correctly instead of 0
-    let hour = if time.0 % 12 != 0 { time.0 % 12 } else { 12 };
+    let hour = if time.0.is_multiple_of(12) { time.0 % 12 } else { 12 };
 
     let is_am = time.0 < 12;
     let am_pm_string = if is_am { "AM" } else { "PM" };

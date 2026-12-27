@@ -62,7 +62,7 @@ fn get_active_workspace() -> Result<usize> {
     let output_bytes = hyprctl.output().map_err(|_| Error::CommandFailed(ActiveWorkspace))?.stdout;
     let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(ActiveWorkspace))?;
     // Get the second thing on the first line (should be in the format "workspace # (#) ...")
-    let num = output_string.split(' ').skip(1).next().ok_or(Error::ParsingFailed(ActiveWorkspace))?;
+    let num = output_string.split(' ').nth(1).ok_or(Error::ParsingFailed(ActiveWorkspace))?;
     // The number should be representable by a usize
     num.parse::<usize>().map_err(|_| Error::ParsingFailed(ActiveWorkspace))
 }
@@ -82,26 +82,26 @@ pub fn get_workspaces() -> Result<Vec<WorkspaceState>> {
     let output_bytes = hyprctl.output().map_err(|_| Error::CommandFailed(Workspaces))?.stdout;
     let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(Workspaces))?;
     // Filter out the lines that are empty or begin with whitespace, since those are the ones that have the information we want
-    let workspaces_lines = output_string.lines().filter(|line| *line != "" && match line.chars().next() {
+    let workspaces_lines = output_string.lines().filter(|line| !line.is_empty() && match line.chars().next() {
         Some(ch) => !ch.is_whitespace(),
         None => false,
     });
     // Get the second thing on each line (lines are in the format "workspace # (#) ...")
-    let workspaces_nums = workspaces_lines.map(|line| line.split(' ').skip(1).next().ok_or(Error::ParsingFailed(Workspaces)));
+    let workspaces_nums = workspaces_lines.map(|line| line.split(' ').nth(1).ok_or(Error::ParsingFailed(Workspaces)));
 
     for num in workspaces_nums {
         // The number should be representable by a size
         let num = num?.parse::<usize>().map_err(|_| Error::ParsingFailed(Workspaces))?;
         // Since the workspace number is one-indexed, we need to subtract one, which we do carefully just in case
-        if num.checked_sub(1).unwrap_or(0) < workspaces.len() {
+        if num.saturating_sub(1) < workspaces.len() {
             // If the workspace was outputted by the command, it is either the active workspace or inactive with windows
             // Since we'll set the active workspace later, we don't have to check repeatedly here
-            workspaces[num.checked_sub(1).unwrap_or(0)] = WorkspaceState::Inactive;
+            workspaces[num.saturating_sub(1)] = WorkspaceState::Inactive;
         }
     }
 
     // Again, since this is one-indexed, we must subtract 1 (carefully)
-    let active_workspace_index = get_active_workspace()?.checked_sub(1).unwrap_or(0);
+    let active_workspace_index = get_active_workspace()?.saturating_sub(1);
     if active_workspace_index < workspaces.len() {
         workspaces[active_workspace_index] = WorkspaceState::Active;
     }
@@ -127,28 +127,28 @@ pub fn get_power() -> Result<(u8, bool)> {
     upower.args(["--battery"]);
     let output_bytes = upower.output().map_err(|_| Error::CommandFailed(Power))?.stdout;
     let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(Power))?;
-    let trimmed_lines = output_string.lines().map(|line| line.trim());
+    let mut trimmed_lines = output_string.lines().map(|line| line.trim());
 
     // Get the first line that says the state (not sure if several lines might have this if there are several batteries)
     // This is cloned so that we can use it again to find the percentages
     let state_line = trimmed_lines.clone()
-        .filter(|line| line.split(' ').next() == Some("state:"))
-        .next().ok_or(Error::ParsingFailed(Power))?;
+        .find(|line| line.split(' ').next() == Some("state:"))
+        .ok_or(Error::ParsingFailed(Power))?;
     // Similarly, get the first line that says the percentage
     let percentage_line = trimmed_lines
-        .filter(|line| line.split(' ').next() == Some("percentage:"))
-        .next().ok_or(Error::ParsingFailed(Power))?;
+        .find(|line| line.split(' ').next() == Some("percentage:"))
+        .ok_or(Error::ParsingFailed(Power))?;
 
     // Get whether or not the battery is charging (line in format "   state:    S")
     let charging_text = state_line.split(' ')
-        .filter(|word| *word != "")
-        .skip(1).next().ok_or(Error::ParsingFailed(Power))?;
+        .filter(|word| !word.is_empty())
+        .nth(1).ok_or(Error::ParsingFailed(Power))?;
     let is_charging = charging_text == "charging";
 
     // Get the battery percentage (line in format "    battery:   ###%")
     let percentage_text = percentage_line.split(' ')
-        .filter(|word| *word != "")
-        .skip(1).next().ok_or(Error::ParsingFailed(Power))?;
+        .filter(|word| !word.is_empty())
+        .nth(1).ok_or(Error::ParsingFailed(Power))?;
     let percentage = percentage_text.split('%')
         .collect::<String>()
         .parse::<u8>().map_err(|_| Error::ParsingFailed(Power))?;
@@ -165,9 +165,13 @@ pub fn get_volume() -> Result<(u8, bool)> {
     wpctl.args(["get-volume", "@DEFAULT_SINK@"]);
     let output_bytes = wpctl.output().map_err(|_| Error::CommandFailed(Volume))?.stdout;
     let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(Volume))?;
+    let volume_line = output_string.lines()
+        .find(|line| line.trim().split(' ').next() == Some("Volume:"))
+        .ok_or(Error::ParsingFailed(Volume))?;
 
     // Skipping the first word, which should be "Volume:" (string in format "Volume: #.## |[MUTED]|")
-    let mut trimmed_words = output_string.split(' ').map(|word| word.trim()).skip(1);
+    let mut trimmed_words = volume_line
+        .split(' ').map(|word| word.trim()).skip(1);
 
     // This should be a float between 0.0 and 1.0
     let volume = trimmed_words
@@ -178,7 +182,7 @@ pub fn get_volume() -> Result<(u8, bool)> {
     let percentage = (volume * 100.0) as u8;
 
     // Check if there isn't a "[MUTED]" at the end of the output
-    let is_unmuted = trimmed_words.next() == None;
+    let is_unmuted = trimmed_words.next().is_none();
 
     Ok((percentage, is_unmuted))
 }
