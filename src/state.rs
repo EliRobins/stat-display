@@ -186,12 +186,12 @@ impl State {
         for ch in text.chars() {
             let (metrics, bitmap) = font.rasterize(ch, config::FONT_SIZE as f32);
 
-            for i in 0 .. bitmap.len() {
-                let x = i % metrics.width;
-                let y = i / metrics.width;
+            for (index, value) in bitmap.into_iter().enumerate() {
+                let x = index % metrics.width;
+                let y = index / metrics.width;
 
                 // Interpolate the color based on the value of the pixel
-                let t: f32 = bitmap[i] as f32 / 255.0;
+                let t: f32 = value as f32 / 255.0;
                 let color = Color::lerp(background_color, text_color, t);
 
                 let pixel_x = current_x + x;
@@ -288,8 +288,8 @@ impl State {
 
         for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
-                let t_inner = sample_point((x, y), (rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1), radius, config::ANTIALIASING_SAMPLES);
-                let t_outer = sample_point((x, y), (rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1), outer_radius, config::ANTIALIASING_SAMPLES);
+                let t_inner = sample_point((x, y), (rect.top_left.0 + outer_radius.saturating_sub(1), rect.top_left.1 + outer_radius.saturating_sub(1)), radius, config::ANTIALIASING_SAMPLES);
+                let t_outer = sample_point((x, y), (rect.top_left.0 + outer_radius.saturating_sub(1), rect.top_left.1 + outer_radius.saturating_sub(1)), outer_radius, config::ANTIALIASING_SAMPLES);
                 if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
                 } else if 0.0 < t_inner && t_inner < 1.0 {
@@ -304,8 +304,8 @@ impl State {
 
         for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
-                let t_inner = sample_point((x, y), (rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1), radius, config::ANTIALIASING_SAMPLES);
-                let t_outer = sample_point((x, y), (rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1), outer_radius, config::ANTIALIASING_SAMPLES);
+                let t_inner = sample_point((x, y), (rect.bottom_right.0.saturating_sub(outer_radius), rect.top_left.1 + outer_radius.saturating_sub(1)), radius, config::ANTIALIASING_SAMPLES);
+                let t_outer = sample_point((x, y), (rect.bottom_right.0.saturating_sub(outer_radius), rect.top_left.1 + outer_radius.saturating_sub(1)), outer_radius, config::ANTIALIASING_SAMPLES);
                 if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
                 } else if 0.0 < t_inner && t_inner < 1.0 {
@@ -320,8 +320,8 @@ impl State {
 
         for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
-                let t_inner = sample_point((x, y), (rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius), radius, config::ANTIALIASING_SAMPLES);
-                let t_outer = sample_point((x, y), (rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius), outer_radius, config::ANTIALIASING_SAMPLES);
+                let t_inner = sample_point((x, y), (rect.top_left.0 + outer_radius.saturating_sub(1), rect.bottom_right.1.saturating_sub(outer_radius)), radius, config::ANTIALIASING_SAMPLES);
+                let t_outer = sample_point((x, y), (rect.top_left.0 + outer_radius.saturating_sub(1), rect.bottom_right.1.saturating_sub(outer_radius)), outer_radius, config::ANTIALIASING_SAMPLES);
                 if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
                 } else if 0.0 < t_inner && t_inner < 1.0 {
@@ -336,8 +336,8 @@ impl State {
 
         for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
-                let t_inner = sample_point((x, y), (rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius), radius, config::ANTIALIASING_SAMPLES);
-                let t_outer = sample_point((x, y), (rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius), outer_radius, config::ANTIALIASING_SAMPLES);
+                let t_inner = sample_point((x, y), (rect.bottom_right.0.saturating_sub(outer_radius), rect.bottom_right.1.saturating_sub(outer_radius)), radius, config::ANTIALIASING_SAMPLES);
+                let t_outer = sample_point((x, y), (rect.bottom_right.0.saturating_sub(outer_radius), rect.bottom_right.1.saturating_sub(outer_radius)), outer_radius, config::ANTIALIASING_SAMPLES);
                 if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
                 } else if 0.0 < t_inner && t_inner < 1.0 {
@@ -367,7 +367,7 @@ impl State {
         
         for y in rect.top_left.1 .. rect.top_left.1 + radius {
             for x in rect.top_left.0 .. rect.top_left.0 + radius {
-                let t = sample_point((x, y), (rect.top_left.0 + radius - 1, rect.top_left.1 + radius - 1), radius, config::ANTIALIASING_SAMPLES);
+                let t = sample_point((x, y), (rect.top_left.0 + radius.saturating_sub(1), rect.top_left.1 + radius.saturating_sub(1)), radius, config::ANTIALIASING_SAMPLES);
                 let color = Color::lerp(outside_color, inside_color, t);
                 pixels.set(x, y, color);
             }
@@ -375,7 +375,7 @@ impl State {
 
         for y in rect.top_left.1 .. rect.top_left.1 + radius {
             for x in rect.bottom_right.0 - radius .. rect.bottom_right.0 {
-                let t = sample_point((x, y), (rect.bottom_right.0 - radius, rect.top_left.1 + radius - 1), radius, config::ANTIALIASING_SAMPLES);
+                let t = sample_point((x, y), (rect.bottom_right.0.saturating_sub(radius), rect.top_left.1 + radius.saturating_sub(1)), radius, config::ANTIALIASING_SAMPLES);
                 let color = Color::lerp(outside_color, inside_color, t);
                 pixels.set(x, y, color);
             }
@@ -383,7 +383,7 @@ impl State {
 
         for y in rect.bottom_right.1 - radius .. rect.bottom_right.1 {
             for x in rect.top_left.0 .. rect.top_left.0 + radius {
-                let t = sample_point((x, y), (rect.top_left.0 + radius - 1, rect.bottom_right.1 - radius), radius, config::ANTIALIASING_SAMPLES);
+                let t = sample_point((x, y), (rect.top_left.0 + radius.saturating_sub(1), rect.bottom_right.1.saturating_sub(radius)), radius, config::ANTIALIASING_SAMPLES);
                 let color = Color::lerp(outside_color, inside_color, t);
                 pixels.set(x, y, color);
             }
@@ -391,7 +391,7 @@ impl State {
 
         for y in rect.bottom_right.1 - radius .. rect.bottom_right.1 {
             for x in rect.bottom_right.0 - radius .. rect.bottom_right.0 {
-                let t = sample_point((x, y), (rect.bottom_right.0 - radius, rect.bottom_right.1 - radius), radius, config::ANTIALIASING_SAMPLES);
+                let t = sample_point((x, y), (rect.bottom_right.0.saturating_sub(radius), rect.bottom_right.1.saturating_sub(radius)), radius, config::ANTIALIASING_SAMPLES);
                 let color = Color::lerp(outside_color, inside_color, t);
                 pixels.set(x, y, color);
             }
@@ -422,16 +422,16 @@ impl State {
     /// * `(usize, usize, usize)` - The width in pixels of the time text, then the power
     ///   text, then the volume text.
     pub fn draw_stats(&self, pixels: &mut Pixels) -> (usize, usize, usize) {
-        let y_coord: usize = config::PADDING.top;
+        let y_coord: usize = config::SIDE_PADDING.top;
 
         let time_x_relative = 0;
         let power_x_relative = time_x_relative + self.time.2 + config::TEXT_PADDING;
         let volume_x_relative = power_x_relative + self.power.2 + config::TEXT_PADDING;
 
         // Logic to make sure that the stats text is centered even if the workspaces take up more space
-        let width = volume_x_relative + self.volume.2 - time_x_relative;
-        let width_difference = self.display_width - config::PADDING.left - config::PADDING.right - width;
-        let offset = config::PADDING.left + width_difference / 2;
+        let width = (volume_x_relative + self.volume.2).saturating_sub(time_x_relative);
+        let width_difference = self.display_width.saturating_sub(config::SIDE_PADDING.left).saturating_sub(config::SIDE_PADDING.right).saturating_sub(width);
+        let offset = config::SIDE_PADDING.left + width_difference / 2;
 
         let time_x_coord = offset + time_x_relative;
         let power_x_coord = offset + power_x_relative;
@@ -451,7 +451,7 @@ impl State {
     /// * `workspaces` - A slice of `WorkspaceStates` of length `crate::config::NUM_WORKSPACES`
     ///   representing the states of the relevant workspaces
     pub fn draw_workspace_bubbles(&self, pixels: &mut Pixels, workspaces: &[WorkspaceState]) {
-        let y_coord: usize = config::PADDING.top + config::FONT_SIZE as usize + config::ROW_PADDING;
+        let y_coord: usize = config::SIDE_PADDING.top + config::FONT_SIZE as usize + config::ROW_PADDING;
 
         for (index, workspace) in workspaces.iter().enumerate() {
             let x_coord: f32 = self.display_width as f32 / 2.0 + (index as f32 - config::NUM_WORKSPACES as f32 / 2.0) * (config::WORKSPACE_BUBBLE_WIDTH + config::WORKSPACE_BUBBLE_PADDING) as f32;
@@ -497,7 +497,7 @@ impl State {
     ///
     /// * `usize` - The width in pixels that the display should take up.
     pub fn get_desired_width(&self) -> usize {
-        let sides = config::PADDING.left + config::PADDING.right;
+        let sides = config::SIDE_PADDING.left + config::SIDE_PADDING.right;
         let time_text = self.time.2;
         let power_text = self.power.2;
         let volume_text = self.volume.2;
@@ -512,7 +512,7 @@ impl State {
     ///
     /// * `usize` - The height in pixels that the display should take up.
     pub fn get_desired_height(&self) -> usize {
-        let sides = config::PADDING.top + config::PADDING.bottom;
+        let sides = config::SIDE_PADDING.top + config::SIDE_PADDING.bottom;
         let text = config::FONT_SIZE as usize;
         let row_padding = config::ROW_PADDING;
         let bubbles = config::WORKSPACE_BUBBLE_HEIGHT;

@@ -34,9 +34,9 @@ pub const POWER_FULL_COLOR  : Color = fg_color!(131, 192, 146);
 pub const POWER_EMPTY_COLOR : Color = fg_color!(230, 126, 128);
 
 // Layout config
-pub const PADDING: Padding = Padding { top: 15, bottom: 15, left: 22, right: 22 };
+pub const SIDE_PADDING: Padding = Padding { top: 15, bottom: 15, left: 22, right: 22 };
 pub const ROW_PADDING: usize = 15;
-pub const TEXT_PADDING: usize = 20;
+pub const TEXT_PADDING: usize = 18;
 pub const WORKSPACE_BUBBLE_PADDING: usize = 5;
 pub const WORKSPACE_BUBBLE_WIDTH: usize = 35;
 pub const WORKSPACE_BUBBLE_HEIGHT: usize = 20;
