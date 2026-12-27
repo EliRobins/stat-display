@@ -339,9 +339,18 @@ impl State {
     pub fn draw_stats(&self, pixels: Pixels) -> (usize, usize, usize) {
         let y_coord: usize = config::PADDING.top;
 
-        let time_x_coord = config::PADDING.left;
-        let power_x_coord = time_x_coord + self.time.2 + config::TEXT_PADDING;
-        let volume_x_coord = power_x_coord + self.power.2 + config::TEXT_PADDING;
+        let time_x_relative = 0;
+        let power_x_relative = time_x_relative + self.time.2 + config::TEXT_PADDING;
+        let volume_x_relative = power_x_relative + self.power.2 + config::TEXT_PADDING;
+
+        // Logic to make sure that the stats text is centered even if the workspaces take up more space
+        let width = volume_x_relative + self.volume.2 - time_x_relative;
+        let width_difference = self.display_width - config::PADDING.left - config::PADDING.right - width;
+        let offset = config::PADDING.left + width_difference / 2;
+
+        let time_x_coord = offset + time_x_relative;
+        let power_x_coord = offset + power_x_relative;
+        let volume_x_coord = offset + volume_x_relative;
 
         let time_width = self.draw_text(pixels, (time_x_coord, y_coord), &self.time.0, self.time.1, config::BACKGROUND_COLOR);
         let power_width = self.draw_text(pixels, (power_x_coord, y_coord), &self.power.0, self.power.1, config::BACKGROUND_COLOR);
