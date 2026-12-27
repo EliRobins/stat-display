@@ -4,7 +4,7 @@ use crate::{
 };
 
 pub const TRANSPARENT: Color = Color(0x00000000); // Used for drawing the display when it's not visible
-                                                  //
+
 // << 24 is so that it aligns properly with the colors
 pub const BACKGROUND_OPACITY: u32 = 0xE8 << 24;
 pub const FOREGROUND_OPACITY: u32 = 0xFF << 24;
