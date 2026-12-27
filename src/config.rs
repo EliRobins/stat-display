@@ -3,36 +3,35 @@ use crate::{
     client::{Anchor, Layer, Margins},
 };
 
-pub const TRANSPARENT: Color = Color(0x00000000); // Used for drawing the display when it's not visible
+pub const TRANSPARENT: Color = Color::new(0, 0, 0, 0); // Used for drawing the display when it's not visible
 
-// The bit shift is so that it aligns properly with the colors
-pub const BACKGROUND_OPACITY: u32 = 0xE8 << 24;
-pub const FOREGROUND_OPACITY: u32 = 0xFF << 24;
+pub const BACKGROUND_OPACITY: u8 = 232;
+pub const FOREGROUND_OPACITY: u8 = 255;
 
 macro_rules! bg_color {
-    ( $color: expr ) => {
-        Color($color + BACKGROUND_OPACITY)
+    ( $red: expr, $green: expr, $blue: expr ) => {
+        Color::new($red, $green, $blue, BACKGROUND_OPACITY)
     }
 }
 
 macro_rules! fg_color {
-    ( $color: expr ) => {
-        Color($color + FOREGROUND_OPACITY)
+    ( $red: expr, $green: expr, $blue: expr ) => {
+        Color::new($red, $green, $blue, FOREGROUND_OPACITY)
     }
 }
 
 // Colors
-pub const BACKGROUND_COLOR : Color = bg_color!(0x2D353B);
-pub const BORDER_COLOR     : Color = bg_color!(0x343F44);
+pub const BACKGROUND_COLOR : Color = bg_color!(45, 53, 59);
+pub const BORDER_COLOR     : Color = bg_color!(52, 63, 68);
 
-pub const WORKSPACE_ACTIVE_COLOR   : Color = fg_color!(0x7FBBB3);
-pub const WORKSPACE_INACTIVE_COLOR : Color = fg_color!(0x3A515D);
-pub const WORKSPACE_EMPTY_COLOR    : Color = fg_color!(0x3D484D);
+pub const WORKSPACE_ACTIVE_COLOR   : Color = fg_color!(127, 187, 179);
+pub const WORKSPACE_INACTIVE_COLOR : Color = fg_color!(58, 81, 93);
+pub const WORKSPACE_EMPTY_COLOR    : Color = fg_color!(61, 72, 77);
 
-pub const TIME_COLOR        : Color = fg_color!(0x7FBBB3);
-pub const VOLUME_COLOR      : Color = fg_color!(0xD699B6);
-pub const POWER_FULL_COLOR  : Color = fg_color!(0x83C092);
-pub const POWER_EMPTY_COLOR : Color = fg_color!(0xE67E80);
+pub const TIME_COLOR        : Color = fg_color!(127, 187, 179);
+pub const VOLUME_COLOR      : Color = fg_color!(214, 153, 182);
+pub const POWER_FULL_COLOR  : Color = fg_color!(131, 192, 146);
+pub const POWER_EMPTY_COLOR : Color = fg_color!(230, 126, 128);
 
 // Layout config
 pub const PADDING: Padding = Padding { top: 15, bottom: 15, left: 22, right: 22 };

@@ -210,9 +210,17 @@ mod c_wrapper {
 
     #[unsafe(no_mangle)]
     pub extern "C" fn render_pixels(pixels: *mut u32, width: ffi::c_int, height: ffi::c_int, data: *mut ffi::c_void) {
-        let mut pixels = unsafe {
+        use crate::state::State;
+        use crate::misc_types::Pixels;
+
+        let pixels_slice = unsafe {
             slice::from_raw_parts_mut(pixels, (width * height) as usize)
-        }.chunks_mut(width as usize).map(|row| row as *mut _).collect::<Vec<*mut [u32]>>();
-        crate::render_pixels(pixels.as_mut_slice() as *mut _, data as *mut _);
+        };
+
+        let mut pixels = Pixels::new(pixels_slice, width as usize, height as usize);
+
+        crate::render_pixels(&mut pixels, unsafe {
+            (data as *mut State).as_mut().expect("state pointer should be valid")
+        });
     }
 }

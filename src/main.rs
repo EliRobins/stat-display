@@ -10,32 +10,19 @@ use misc_types::{Rectangle, Pixels, WorkspaceState};
 
 // This needs to be implemented here so that we can use the State struct (casted from a void *)
 // Sorry for all the unsafe code but I can't be bothered to make a proper safe wrapper
-// TODO: make a safe, idiomatic wrapper
-fn render_pixels(pixels: Pixels, state: *mut State) {
-    let (width, height) = (unsafe { (*pixels)[0].len() }, pixels.len());
+fn render_pixels(pixels: &mut Pixels, state: &mut State) {
+    state.display_width = pixels.get_width();
+    state.display_height = pixels.get_height();
 
-    unsafe {
-        (*state).display_width = width;
-        (*state).display_height = height;
-    }
-
-    let shown = unsafe {
-        (*state).shown
-    };
-
-    if shown {
-        unsafe {
-            (*state).new_widths = Some((*state).draw_display(pixels));
-        }
+    if state.shown {
+        state.new_widths = Some(state.draw_display(pixels));
     } else {
         let display = Rectangle {
             top_left: (0, 0),
-            bottom_right: (width, height),
+            bottom_right: (state.display_width, state.display_height),
         };
 
-        unsafe {
-            (*state).draw_rect(pixels, display, config::TRANSPARENT);
-        }
+        state.draw_rect(pixels, &display, config::TRANSPARENT);
     }
 }
 
@@ -78,7 +65,7 @@ fn main() -> stats::Result<()> {
         for signal in signals.forever() {
             match signal {
                 // Sending the unit type to represent that SIGUSR1 was received
-                signal::SIGUSR1 => tx.send(()).expect("Signal passing should work"),
+                signal::SIGUSR1 => tx.send(()).expect("signal passing should work"),
                 _ => unreachable!(),
             }
         }

@@ -10,7 +10,7 @@ pub struct FontData(Font);
 impl Default for FontData {
     fn default() -> Self {
         let settings = FontSettings::default();
-        let font = Font::from_bytes(config::FONT, settings).expect("Font should be correct");
+        let font = Font::from_bytes(config::FONT, settings).expect("font should be correct");
         Self(font)
     }
 }
@@ -170,7 +170,7 @@ impl State {
     /// Returns the width in pixels of the text drawn.
     /// # Arguments
     ///
-    /// * `pixels` - The pixel buffer to draw onto.
+    /// * `pixels` - A mutable reference to the pixel buffer to draw onto.
     /// * `(x_coord, y_coord)` - The coordinates in the pixel buffer to draw the top-left
     ///   of the text at.
     /// * `text` - The text to draw.
@@ -179,7 +179,7 @@ impl State {
     /// # Returns
     ///
     /// * `usize` - The width in pixels of the text drawn.
-    fn draw_text(&self, pixels: Pixels, (x_coord, y_coord): (usize, usize), text: &str, text_color: Color, background_color: Color) -> usize {
+    fn draw_text(&self, pixels: &mut Pixels, (x_coord, y_coord): (usize, usize), text: &str, text_color: Color, background_color: Color) -> usize {
         let font = &self.font_data.0;
 
         let mut current_x = x_coord;
@@ -195,16 +195,14 @@ impl State {
                 let green_overlap : f32 = bitmap[i * 3 + 1] as f32 / 255.0;
                 let blue_overlap  : f32 = bitmap[i * 3 + 2] as f32 / 255.0;
 
-                let Color(color) = Color::lerp_components(background_color, text_color, (red_overlap, green_overlap, blue_overlap, 0.5));
+                let color = Color::lerp_components(background_color, text_color, (red_overlap, green_overlap, blue_overlap, 0.5));
 
                 let pixel_x = current_x + x;
                 // Align the pixel's height correctly based on the metrics
                 let pixel_y = (y_coord + y) as i32 - metrics.ymin + config::FONT_SIZE as i32 - metrics.height as i32;
 
                 if pixel_x < self.display_width && (pixel_y as usize) < self.display_height {
-                    unsafe {
-                        (*(*pixels)[pixel_y as usize])[pixel_x] = color;
-                    }
+                    pixels.set(pixel_x, pixel_y as usize, color);
                 }
             }
 
@@ -224,13 +222,13 @@ impl State {
     /// Draws a rectangle to a pixel buffer in a certain color.
     /// # Arguments
     ///
-    /// * `pixels` - The pixel buffer to draw the rectangle onto.
-    /// * `rect` - The rectangle to draw onto the pixel buffer.
-    /// * `color` - The color (ARGB) to draw the rectangle in.
-    pub fn draw_rect(&self, pixels: Pixels, rect: Rectangle, Color(color): Color) {
+    /// * `pixels` - A mutable reference to the pixel buffer to draw the rectangle onto.
+    /// * `rect` - A reference to the rectangle to draw onto the pixel buffer.
+    /// * `color` - The color to draw the rectangle in.
+    pub fn draw_rect(&self, pixels: &mut Pixels, rect: &Rectangle, color: Color) {
         for y in rect.top_left.1..rect.bottom_right.1 {
             for x in rect.top_left.0..rect.bottom_right.0 {
-                unsafe { (*(*pixels)[y])[x] = color; }
+                pixels.set(x, y, color);
             }
         }
     }
@@ -239,10 +237,10 @@ impl State {
     /// goes around the entire boundary of the pixel buffer.
     /// # Arguments
     ///
-    /// * `pixels` - The pixel buffer to draw the border onto.
+    /// * `pixels` - A mutable reference to the pixel buffer to draw the border onto.
     /// * `thickness` - The thickness of the border in pixels.
-    /// * `color` - The color (ARGB) to draw to border in.
-    fn draw_border(&self, pixels: Pixels, thickness: usize, Color(color): Color) {
+    /// * `color` - The color to draw to border in.
+    fn draw_border(&self, pixels: &mut Pixels, thickness: usize, color: Color) {
         // Ensure that the thickness is not too large
         if !(thickness < self.display_width / 2 && thickness < self.display_height / 2) {
             return;
@@ -250,25 +248,25 @@ impl State {
 
         for y in 0 .. thickness {
             for x in 0 .. self.display_width {
-                unsafe { (*(*pixels)[y])[x] = color; }
+                pixels.set(x, y, color);
             }
         }
 
         for y in self.display_height - thickness .. self.display_height {
             for x in 0 .. self.display_width {
-                unsafe { (*(*pixels)[y])[x] = color; }
+                pixels.set(x, y, color);
             }
         }
 
         for x in 0 .. thickness {
             for y in 0 .. self.display_height {
-                unsafe { (*(*pixels)[y])[x] = color; }
+                pixels.set(x, y, color);
             }
         }
 
         for x in self.display_width - thickness .. self.display_width {
             for y in 0 .. self.display_height {
-                unsafe { (*(*pixels)[y])[x] = color; }
+                pixels.set(x, y, color);
             }
         }
     }
@@ -276,14 +274,14 @@ impl State {
     /// Rounds each of the corners of a rectangle in a pixel buffer.
     /// # Arguments
     ///
-    /// * `pixels` - The pixel buffer to draw the rectangle rounding onto.
-    /// * `rect` - The rectangle to round the corners of.
+    /// * `pixels` - A mutable reference to the pixel buffer to draw the rectangle rounding onto.
+    /// * `rect` - A reference to the rectangle to round the corners of.
     /// * `radius` - The radius for the rounding circle at each of the corners.
     /// * `thickness` - The thickness of the border on the corner rounding.
     /// * `inside_color` - The color of the interior of the rectangle being rounded.
     /// * `border_color` - The color of the border of the rectangle being rounded.
     /// * `outside_color` - The color of the exterior of the rectangle being rounded.
-    fn draw_corner_rounding(&self, pixels: Pixels, rect: Rectangle, radius: usize, thickness: usize, (inside_color, border_color, outside_color): (Color, Color, Color)) {
+    fn draw_corner_rounding(&self, pixels: &mut Pixels, rect: &Rectangle, radius: usize, thickness: usize, (inside_color, border_color, outside_color): (Color, Color, Color)) {
         let outer_radius = radius + thickness;
 
         // If radius or thickness is too large, the function won't work as intended, so we have to check that the circles won't overlap
@@ -298,11 +296,11 @@ impl State {
                 if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
                 } else if 0.0 < t_inner && t_inner < 1.0 {
-                    let Color(color) = Color::lerp(border_color, inside_color, t_inner);
-                    unsafe { (*(*pixels)[y])[x] = color; }
+                    let color = Color::lerp(border_color, inside_color, t_inner);
+                    pixels.set(x, y, color);
                 } else {
-                    let Color(color) = Color::lerp(outside_color, border_color, t_outer);
-                    unsafe { (*(*pixels)[y])[x] = color; }
+                    let color = Color::lerp(outside_color, border_color, t_outer);
+                    pixels.set(x, y, color);
                 }
             }
         }
@@ -314,11 +312,11 @@ impl State {
                 if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
                 } else if 0.0 < t_inner && t_inner < 1.0 {
-                    let Color(color) = Color::lerp(border_color, inside_color, t_inner);
-                    unsafe { (*(*pixels)[y])[x] = color; }
+                    let color = Color::lerp(border_color, inside_color, t_inner);
+                    pixels.set(x, y, color);
                 } else {
-                    let Color(color) = Color::lerp(outside_color, border_color, t_outer);
-                    unsafe { (*(*pixels)[y])[x] = color; }
+                    let color = Color::lerp(outside_color, border_color, t_outer);
+                    pixels.set(x, y, color);
                 }
             }
         }
@@ -330,11 +328,11 @@ impl State {
                 if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
                 } else if 0.0 < t_inner && t_inner < 1.0 {
-                    let Color(color) = Color::lerp(border_color, inside_color, t_inner);
-                    unsafe { (*(*pixels)[y])[x] = color; }
+                    let color = Color::lerp(border_color, inside_color, t_inner);
+                    pixels.set(x, y, color);
                 } else {
-                    let Color(color) = Color::lerp(outside_color, border_color, t_outer);
-                    unsafe { (*(*pixels)[y])[x] = color; }
+                    let color = Color::lerp(outside_color, border_color, t_outer);
+                    pixels.set(x, y, color);
                 }
             }
         }
@@ -346,11 +344,11 @@ impl State {
                 if t_inner == 1.0 && t_outer == 1.0 {
                     continue;
                 } else if 0.0 < t_inner && t_inner < 1.0 {
-                    let Color(color) = Color::lerp(border_color, inside_color, t_inner);
-                    unsafe { (*(*pixels)[y])[x] = color; }
+                    let color = Color::lerp(border_color, inside_color, t_inner);
+                    pixels.set(x, y, color);
                 } else {
-                    let Color(color) = Color::lerp(outside_color, border_color, t_outer);
-                    unsafe { (*(*pixels)[y])[x] = color; }
+                    let color = Color::lerp(outside_color, border_color, t_outer);
+                    pixels.set(x, y, color);
                 }
             }
         }
@@ -359,12 +357,12 @@ impl State {
     /// Rounds each of the corners of a bubble in a pixel buffer.
     /// # Arguments
     ///
-    /// * `pixels` - The pixel buffer to draw the bubble rounding onto.
-    /// * `rect` - The bubble rectangle to round the corners of.
+    /// * `pixels` - A mutable reference to the pixel buffer to draw the bubble rounding onto.
+    /// * `rect` - A reference to the bubble rectangle to round the corners of.
     /// * `radius` - The radius for the rounding circle at each of the corners.
     /// * `inside_color` - The color of the interior of the bubble being rounded.
     /// * `outside_color` - The color of the exterior of the bubble being rounded.
-    fn draw_bubble_rounding(&self, pixels: Pixels, rect: Rectangle, radius: usize, inside_color: Color, outside_color: Color) {
+    fn draw_bubble_rounding(&self, pixels: &mut Pixels, rect: &Rectangle, radius: usize, inside_color: Color, outside_color: Color) {
         // If radius or thickness is too large, the function won't work as intended, so we have to check that the circles won't overlap
         if !(radius < self.display_width / 2 && radius < self.display_height / 2) {
             return;
@@ -373,32 +371,32 @@ impl State {
         for y in rect.top_left.1 .. rect.top_left.1 + radius {
             for x in rect.top_left.0 .. rect.top_left.0 + radius {
                 let t = sample_point((x, y), (rect.top_left.0 + radius - 1, rect.top_left.1 + radius - 1), radius, config::ANTIALIASING_SAMPLES);
-                let Color(color) = Color::lerp(outside_color, inside_color, t);
-                unsafe { (*(*pixels)[y])[x] = color; }
+                let color = Color::lerp(outside_color, inside_color, t);
+                pixels.set(x, y, color);
             }
         }
 
         for y in rect.top_left.1 .. rect.top_left.1 + radius {
             for x in rect.bottom_right.0 - radius .. rect.bottom_right.0 {
                 let t = sample_point((x, y), (rect.bottom_right.0 - radius, rect.top_left.1 + radius - 1), radius, config::ANTIALIASING_SAMPLES);
-                let Color(color) = Color::lerp(outside_color, inside_color, t);
-                unsafe { (*(*pixels)[y])[x] = color; }
+                let color = Color::lerp(outside_color, inside_color, t);
+                pixels.set(x, y, color);
             }
         }
 
         for y in rect.bottom_right.1 - radius .. rect.bottom_right.1 {
             for x in rect.top_left.0 .. rect.top_left.0 + radius {
                 let t = sample_point((x, y), (rect.top_left.0 + radius - 1, rect.bottom_right.1 - radius), radius, config::ANTIALIASING_SAMPLES);
-                let Color(color) = Color::lerp(outside_color, inside_color, t);
-                unsafe { (*(*pixels)[y])[x] = color; }
+                let color = Color::lerp(outside_color, inside_color, t);
+                pixels.set(x, y, color);
             }
         }
 
         for y in rect.bottom_right.1 - radius .. rect.bottom_right.1 {
             for x in rect.bottom_right.0 - radius .. rect.bottom_right.0 {
                 let t = sample_point((x, y), (rect.bottom_right.0 - radius, rect.bottom_right.1 - radius), radius, config::ANTIALIASING_SAMPLES);
-                let Color(color) = Color::lerp(outside_color, inside_color, t);
-                unsafe { (*(*pixels)[y])[x] = color; }
+                let color = Color::lerp(outside_color, inside_color, t);
+                pixels.set(x, y, color);
             }
         }
     }
@@ -406,11 +404,11 @@ impl State {
     /// Draws an individual bubble with rounding to a pixel buffer.
     /// # Arguments
     ///
-    /// * `pixels` - The pixel buffer to draw the bubble onto.
-    /// * `rect` - The bubble rectangle to round the corners of and draw.
+    /// * `pixels` - A mutable reference to the pixel buffer to draw the bubble onto.
+    /// * `rect` - A reference to the bubble rectangle to round the corners of and draw.
     /// * `inside_color` - The color of the interior of the bubble.
     /// * `outside_color` - The color of the exterior of the bubble.
-    fn draw_bubble(&self, pixels: Pixels, rect: Rectangle, radius: usize, (inside_color, outside_color): (Color, Color)) {
+    fn draw_bubble(&self, pixels: &mut Pixels, rect: &Rectangle, radius: usize, (inside_color, outside_color): (Color, Color)) {
         // Draw the initial rectangle for the bubble
         self.draw_rect(pixels, rect, inside_color);
         // Round the corners of the bubble
@@ -421,12 +419,12 @@ impl State {
     /// to a pixel buffer. Returns the widths in pixels of each of the stat texts.
     /// # Arguments
     ///
-    /// * `pixels` - The pixel buffer to draw the stat texts onto.
+    /// * `pixels` - A mutable reference to the pixel buffer to draw the stat texts onto.
     /// # Returns
     ///
     /// * `(usize, usize, usize)` - The width in pixels of the time text, then the power
     ///   text, then the volume text.
-    pub fn draw_stats(&self, pixels: Pixels) -> (usize, usize, usize) {
+    pub fn draw_stats(&self, pixels: &mut Pixels) -> (usize, usize, usize) {
         let y_coord: usize = config::PADDING.top;
 
         let time_x_relative = 0;
@@ -452,10 +450,10 @@ impl State {
     /// Draws the workspace bubbles to a pixel buffer.
     /// # Arguments
     ///
-    /// * `pixels` - The pixel buffer to draw the workspace bubbles onto.
+    /// * `pixels` - A mutable reference to the pixel buffer to draw the workspace bubbles onto.
     /// * `workspaces` - A slice of `WorkspaceStates` of length `crate::config::NUM_WORKSPACES`
     ///   representing the states of the relevant workspaces
-    pub fn draw_workspace_bubbles(&self, pixels: Pixels, workspaces: &[WorkspaceState]) {
+    pub fn draw_workspace_bubbles(&self, pixels: &mut Pixels, workspaces: &[WorkspaceState]) {
         let y_coord: usize = config::PADDING.top + config::FONT_SIZE as usize + config::ROW_PADDING;
 
         for (index, workspace) in workspaces.iter().enumerate() {
@@ -469,7 +467,7 @@ impl State {
                 top_left: (x_coord as usize, y_coord),
                 bottom_right: (x_coord as usize + config::WORKSPACE_BUBBLE_WIDTH, y_coord + config::WORKSPACE_BUBBLE_HEIGHT),
             };
-            self.draw_bubble(pixels, rect, config::WORKSPACE_BUBBLE_RADIUS, (color, config::BACKGROUND_COLOR));
+            self.draw_bubble(pixels, &rect, config::WORKSPACE_BUBBLE_RADIUS, (color, config::BACKGROUND_COLOR));
         }
     }
 
@@ -477,19 +475,19 @@ impl State {
     /// pixel buffer. Returns the widths in pixels of each of the stat texts.
     /// # Arguments
     ///
-    /// * `pixels` - The pixel buffer to draw everything onto.
-    pub fn draw_display(&self, pixels: Pixels) -> (usize, usize, usize) {
+    /// * `pixels` - A mutable reference to the pixel buffer to draw everything onto.
+    pub fn draw_display(&self, pixels: &mut Pixels) -> (usize, usize, usize) {
         let display = Rectangle {
             top_left: (0, 0),
             bottom_right: (self.display_width, self.display_height),
         };
 
         // Fill the display
-        self.draw_rect(pixels, display, config::BACKGROUND_COLOR);
+        self.draw_rect(pixels, &display, config::BACKGROUND_COLOR);
         // Draw the initial rectangular border
         self.draw_border(pixels, config::BORDER_THICKNESS, config::BORDER_COLOR);
         // Round the corners of the border
-         self.draw_corner_rounding(pixels, display, config::BORDER_RADIUS, config::BORDER_THICKNESS, (config::BACKGROUND_COLOR, config::BORDER_COLOR, config::TRANSPARENT));
+        self.draw_corner_rounding(pixels, &display, config::BORDER_RADIUS, config::BORDER_THICKNESS, (config::BACKGROUND_COLOR, config::BORDER_COLOR, config::TRANSPARENT));
         // Draw the workspace bubbles
         self.draw_workspace_bubbles(pixels, &self.workspaces);
         // Draw the stats (time, volume, and power)

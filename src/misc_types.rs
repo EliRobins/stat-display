@@ -1,4 +1,33 @@
-pub type Pixels = *mut [*mut [u32]];
+#[derive(Hash, PartialEq, Eq, Debug)]
+pub struct Pixels<'a> {
+    buffer: &'a mut [u32],
+    width: usize,
+    height: usize,
+}
+
+impl<'a> Pixels<'a> {
+    pub fn new(buffer: &'a mut [u32], width: usize, height: usize) -> Self {
+        Self {
+            buffer,
+            width,
+            height,
+        }
+    }
+    
+    pub fn set(&mut self, x: usize, y: usize, Color(value): Color) {
+        if x < self.width && y < self.height {
+            self.buffer[y * self.width + x] = value;
+        }
+    }
+
+    pub fn get_width(&self) -> usize {
+        self.width
+    }
+
+    pub fn get_height(&self) -> usize {
+        self.height
+    }
+}
 
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug)]
 pub enum WorkspaceState {
@@ -22,7 +51,7 @@ pub struct Padding {
 }
 
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
-pub struct Color(pub u32);
+pub struct Color(u32);
 
 const fn lerp(x: u8, y: u8, t: f32) -> u8 {
     (x as f32 * (1.0 - t) + y as f32 * t) as u8
