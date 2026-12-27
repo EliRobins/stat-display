@@ -5,7 +5,7 @@ use crate::{
 
 pub const TRANSPARENT: Color = Color(0x00000000); // Used for drawing the display when it's not visible
 
-pub const BACKGROUND_OPACITY: u32 = 0xF4 << 24; // << 24 is so that it aligns properly with the colors
+pub const BACKGROUND_OPACITY: u32 = 0xE8 << 24; // << 24 is so that it aligns properly with the colors
 
 // These colors are for the everforest color scheme
 pub const RED             : Color = Color(0xE67E80 + BACKGROUND_OPACITY);
@@ -34,19 +34,23 @@ pub const ANCHOR: Anchor = Anchor { top: true, right: true, left: false, bottom:
 pub const LAYER: Layer = Layer::Top; // This should put it above most other things. If there are issues, try Layer::Overlay
 pub const MARGINS: Margins = Margins { top: 10, right: 10, left: 0, bottom: 0 };
 
+// Font used to display the time, volume, and power
+pub const FONT: &str = "../JetBrainsMonoNerdFont-Bold.ttf";
+pub const FONT_SIZE: u32 = 19;
+pub const LETTER_SPACING: usize = 2;
+
 /// Format the time output from the get_time function as a nice-looking string
 pub fn format_time(time: (u8, u8)) -> String {
-    let mut first_part = time.0 % 12;
-    if first_part == 0 {
-        first_part = 12;
-    }
+    // Magic modular fuckery to make the hour between 1 and 12 instead of 0 and 11
+    let hour = ((time.0 as i32 - 1) % 12 - 1) as u8;
 
     let is_am = time.0 < 12;
     let am_pm_string = if is_am { "AM" } else { "PM" };
 
-    let second_part = time.1;
+    let minute = time.1;
 
-    format!("{}:{} {} ", first_part, second_part, am_pm_string)
+    // The :02 makes sure that the minute is padded with a leading 0 if it's less than 10
+    format!("{}:{:02} {} ", hour, minute, am_pm_string)
 }
 
 /// Format the volume output from the get_volume function as a nice-looking string

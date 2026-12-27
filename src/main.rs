@@ -98,7 +98,6 @@ fn main() -> stats::Result<()> {
     state.volume = (format_volume(volume), color_volume(volume));
 
     while client_state.display_dispatch() {
-        if client_state.should_close() { break; }
         state.dt = client_state.get_dt();
 
         // If SIGUSR1 was received, toggle visibility
@@ -114,21 +113,21 @@ fn main() -> stats::Result<()> {
             let time = get_time()?;
             state.time = (format_time(time), color_time(time));
             // TODO remove later
-            println!("Time: {}", state.time.0);
+            // println!("Time: {}", state.time.0);
         }
 
         if time_machine.tick_power() {
             let power = get_power()?;
             state.power = (format_power(power), color_power(power));
             // TODO remove later
-            println!("Power: {}", state.power.0);
+            // println!("Power: {}", state.power.0);
         }
 
         if time_machine.tick_volume() {
             let volume = get_volume()?;
             state.volume = (format_volume(volume), color_volume(volume));
             // TODO remove later
-            println!("Volume: {}", state.volume.0);
+            // println!("Volume: {}", state.volume.0);
         }
     }
 
