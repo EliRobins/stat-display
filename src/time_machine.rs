@@ -24,12 +24,12 @@ macro_rules! tick {
 
 impl TimeMachine {
     /// Initialize a time machine with the correct intervals for each timer
-    pub fn new(workspaces_time: f64, time_time: f64, volume_time: f64, power_time: f64) -> Self {
+    pub fn new(workspaces_interval: f64, time_interval: f64, volume_interval: f64, power_interval: f64) -> Self {
         Self {
-            workspaces_timer: Timer::new(Some(Duration::from_secs_f64(workspaces_time))),
-            time_timer: Timer::new(Some(Duration::from_secs_f64(time_time))),
-            volume_timer: Timer::new(Some(Duration::from_secs_f64(volume_time))),
-            power_timer: Timer::new(Some(Duration::from_secs_f64(power_time))),
+            workspaces_timer: Timer::new(Some(Duration::from_secs_f64(workspaces_interval))),
+            time_timer: Timer::new(Some(Duration::from_secs_f64(time_interval))),
+            volume_timer: Timer::new(Some(Duration::from_secs_f64(volume_interval))),
+            power_timer: Timer::new(Some(Duration::from_secs_f64(power_interval))),
         }
     }
 

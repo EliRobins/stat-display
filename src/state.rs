@@ -9,9 +9,7 @@ pub struct FontData(Font);
 impl Default for FontData {
     fn default() -> Self {
         let settings = FontSettings::default();
-        // TODO: Fix this janky solution because I can't yet be bothered to figure
-        // out how to include a constant from the config file
-        let font = Font::from_bytes(include_bytes!("../JetBrainsMonoNerdFont-Bold.ttf") as &[u8], settings).expect("Font should be correct");
+        let font = Font::from_bytes(config::FONT, settings).expect("Font should be correct");
         Self(font)
     }
 }
@@ -24,10 +22,12 @@ pub struct State {
     pub shown: bool,
     pub font_data: FontData,
     pub workspaces: Vec<WorkspaceState>,
-    // Storing the string and color instead of the actual value for efficiency
-    pub power: (String, Color),
-    pub time: (String, Color),
-    pub volume: (String, Color),
+    // Storing the string, color, and text width instead of the actual value for efficiency
+    pub power: (String, Color, usize),
+    pub time: (String, Color, usize),
+    pub volume: (String, Color, usize),
+    // This is for if the display is resized (time, power, volume)
+    pub new_widths: Option<(usize, usize, usize)>,
 }
 
 const fn square(x: usize) -> usize {
@@ -39,28 +39,61 @@ const fn square_distance(x1: usize, y1: usize, x2: usize, y2: usize) -> usize {
 }
 
 impl State {
-    /// Initializes a new state as shown, with the workspaces field initialized
-    /// as a vec of empty workspaces of the correct length
-    pub fn new() -> Self {
-        let mut new_self = Self::default();
-        new_self.shown = true;
-        new_self.workspaces.resize_with(config::DISPLAYED_WORKSPACES, || WorkspaceState::InactiveEmpty);
-        new_self
+    /// Initializes a new state as shown, with the stats initialized correctly
+    pub fn new() -> crate::stats::Result<Self> {
+        use crate::stats::{get_workspaces, get_time, get_power, get_volume};
+        use crate::config::{format_time, format_power, format_volume, color_time, color_power, color_volume};
+
+        let mut state = Self::default();
+
+        // Start the display as shown, instead of being hidden by default
+        state.shown = true;
+
+        state.workspaces = get_workspaces()?;
+
+        let time = get_time()?;
+        let formatted_time = format_time(time);
+        let time_width = state.get_text_width(&formatted_time);
+        state.time = (formatted_time, color_time(time), time_width);
+
+        let power = get_power()?;
+        let formatted_power = format_power(power);
+        let power_width = state.get_text_width(&formatted_power);
+        state.power = (formatted_power, color_power(power), power_width);
+
+        let volume = get_volume()?;
+        let formatted_volume = format_volume(volume);
+        let volume_width = state.get_text_width(&formatted_volume);
+        state.volume = (formatted_volume, color_volume(volume), volume_width);
+
+        Ok(state)
     }
 
-    pub fn draw_text(&self, pixels: Pixels, (x_coord, y_coord): (usize, usize), text: &str, text_color: Color, background_color: Color) {
+    /// Gets the width that a string of text would be displayed as in pixels
+    pub fn get_text_width(&self, text: &str) -> usize {
+        let font = &self.font_data.0;
+
+        let mut current_x: usize = 0;
+        for ch in text.chars() {
+            let (metrics, _) = font.rasterize_subpixel(ch, config::FONT_SIZE as f32);
+
+            current_x += metrics.width + config::LETTER_SPACING;
+
+            if ch == ' ' {
+                current_x += config::SPACE_WIDTH;
+            }
+        }
+
+        current_x.checked_sub(config::LETTER_SPACING).unwrap_or(0)
+    }
+
+    /// Draws text to the screen and returns its width
+    pub fn draw_text(&self, pixels: Pixels, (x_coord, y_coord): (usize, usize), text: &str, text_color: Color, background_color: Color) -> usize {
         let font = &self.font_data.0;
 
         let mut current_x = x_coord;
         for ch in text.chars() {
             let (metrics, bitmap) = font.rasterize_subpixel(ch, config::FONT_SIZE as f32);
-            //println!("char: {}", ch);
-            //println!("metrics.width: {}, metrics.height: {}", metrics.width, metrics.height);
-            //println!("metrics.xmin: {}, metrics.ymin: {}", metrics.xmin, metrics.ymin);
-            //println!("bounds.width: {}, bounds.height: {}", metrics.bounds.width, metrics.bounds.height);
-            //println!("bounds.xmin: {}, bounds.ymin: {}", metrics.bounds.xmin, metrics.bounds.ymin);
-            //println!("bitmap.len: {}", bitmap.len());
-            //println!();
 
             for i in 0 .. bitmap.len() / 3 {
                 let x = i % metrics.width;
@@ -70,18 +103,27 @@ impl State {
                 let green_overlap : f32 = bitmap[i * 3 + 1] as f32 / 255.0;
                 let blue_overlap  : f32 = bitmap[i * 3 + 2] as f32 / 255.0;
 
-                let Color(color) = Color::lerp_components(background_color, text_color, (red_overlap, green_overlap, blue_overlap));
+                let Color(color) = Color::lerp_components(background_color, text_color, (red_overlap, green_overlap, blue_overlap, 0.5));
 
                 let pixel_x = current_x + x;
+                // This is some sorcery right here
                 let pixel_y = (y_coord + y) as i32 - metrics.ymin + config::FONT_SIZE as i32 - metrics.height as i32;
 
-                unsafe {
-                    (*(*pixels)[pixel_y as usize])[pixel_x as usize] = color;
+                if (pixel_x as usize) < self.display_width && (pixel_y as usize) < self.display_height {
+                    unsafe {
+                        (*(*pixels)[pixel_y as usize])[pixel_x as usize] = color;
+                    }
                 }
             }
 
             current_x += metrics.width + config::LETTER_SPACING;
+
+            if ch == ' ' {
+                current_x += config::SPACE_WIDTH;
+            }
         }
+
+        (current_x - x_coord).checked_sub(config::LETTER_SPACING).unwrap_or(0)
     }
 
     /// This draws a rectangle in a certain color
@@ -94,27 +136,32 @@ impl State {
     }
 
     /// This draws the inital border around the edges of the display (some will be overwritten by the circles)
-    pub fn draw_border(&self, pixels: Pixels, Color(color): Color) {
-        for y in 0 .. config::BORDER_THICKNESS {
-            for x in 0..self.display_width {
+    pub fn draw_border(&self, pixels: Pixels, thickness: usize, Color(color): Color) {
+        // If thickness is too large, the function won't work as intended
+        if !(thickness < self.display_width / 2 && thickness < self.display_height / 2) {
+            return;
+        }
+
+        for y in 0 .. thickness {
+            for x in 0 .. self.display_width {
                 unsafe { (*(*pixels)[y])[x] = color; }
             }
         }
 
-        for y in self.display_height - config::BORDER_THICKNESS .. self.display_height {
-            for x in 0..self.display_width {
+        for y in self.display_height - thickness .. self.display_height {
+            for x in 0 .. self.display_width {
                 unsafe { (*(*pixels)[y])[x] = color; }
             }
         }
 
-        for x in 0 .. config::BORDER_THICKNESS {
-            for y in 0..self.display_height {
+        for x in 0 .. thickness {
+            for y in 0 .. self.display_height {
                 unsafe { (*(*pixels)[y])[x] = color; }
             }
         }
 
-        for x in self.display_width - config::BORDER_THICKNESS .. self.display_width {
-            for y in 0..self.display_height {
+        for x in self.display_width - thickness .. self.display_width {
+            for y in 0 .. self.display_height {
                 unsafe { (*(*pixels)[y])[x] = color; }
             }
         }
@@ -123,12 +170,19 @@ impl State {
     /// This draws the outside of a circle bounded in a square; the part of the square not in the circle. On the boundary, it draws a border
     /// It does this four times, for each corner of a rectangle
     pub fn draw_bordered_circles(&self, pixels: Pixels, rect: Rectangle, radius: usize, thickness: usize, Color(border_color): Color, Color(outside_color): Color) {
+        let outer_radius = radius + thickness;
+
+        // If radius or thickness is too large, the function won't work as intended, so we have to check that the circles won't overlap
+        if !(outer_radius < self.display_width / 2 && outer_radius < self.display_height / 2) {
+            return;
+        }
+
         let square_radius: usize = square(radius);
-        let square_outer_radius: usize = square(radius + thickness);
+        let square_outer_radius: usize = square(outer_radius);
         
-        for y in rect.top_left.1 .. rect.top_left.1 + radius {
-            for x in rect.top_left.0 .. rect.top_left.0 + radius {
-                let square_dist = square_distance(x, y, rect.top_left.0 + radius - 1, rect.top_left.1 + radius - 1);
+        for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
+            for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
+                let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1);
                 if square_dist < square_radius {
                     continue
                 } else if square_dist < square_outer_radius {
@@ -139,9 +193,9 @@ impl State {
             }
         }
 
-        for y in rect.top_left.1 .. rect.top_left.1 + radius {
-            for x in rect.bottom_right.0 - radius .. rect.bottom_right.0 {
-                let square_dist = square_distance(x, y, rect.bottom_right.0 - radius, rect.top_left.1 + radius - 1);
+        for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
+            for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
+                let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1);
                 if square_dist < square_radius {
                     continue
                 } else if square_dist < square_outer_radius {
@@ -152,9 +206,9 @@ impl State {
             }
         }
 
-        for y in rect.bottom_right.1 - radius .. rect.bottom_right.1 {
-            for x in rect.top_left.0 .. rect.top_left.0 + radius {
-                let square_dist = square_distance(x, y, rect.top_left.0 + radius - 1, rect.bottom_right.1 - radius);
+        for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
+            for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
+                let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius);
                 if square_dist < square_radius {
                     continue
                 } else if square_dist < square_outer_radius {
@@ -165,15 +219,81 @@ impl State {
             }
         }
 
-        for y in rect.bottom_right.1 - radius .. rect.bottom_right.1 {
-            for x in rect.bottom_right.0 - radius .. rect.bottom_right.0 {
-                let square_dist = square_distance(x, y, rect.bottom_right.0 - radius, rect.bottom_right.1 - radius);
+        for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
+            for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
+                let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius);
                 if square_dist < square_radius {
                     continue
                 } else if square_dist < square_outer_radius {
                     unsafe { (*(*pixels)[y])[x] = border_color; }
                 } else {
                     unsafe { (*(*pixels)[y])[x] = outside_color; }
+                }
+            }
+        }
+    }
+
+    /// This draws the outside of a circle bounded in a square; the part of the square not in the circle. On the boundary, it draws a border
+    /// It does this four times, for each corner of a rectangle
+    pub fn draw_bubble_circles(&self, pixels: Pixels, rect: Rectangle, radius: usize, thickness: usize, inside_color: Color, outside_color: Color) {
+        let outer_radius = radius + thickness;
+
+        // If radius or thickness is too large, the function won't work as intended, so we have to check that the circles won't overlap
+        if !(outer_radius < self.display_width / 2 && outer_radius < self.display_height / 2) {
+            return;
+        }
+
+        let square_radius: usize = square(radius);
+        let square_outer_radius: usize = square(outer_radius);
+        
+        for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
+            for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
+                let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.top_left.1 + outer_radius - 1);
+                if square_dist < square_radius {
+                    continue
+                } else if square_dist < square_outer_radius {
+                    unsafe { (*(*pixels)[y])[x] = inside_color.0; }
+                } else {
+                    unsafe { (*(*pixels)[y])[x] = outside_color.0; }
+                }
+            }
+        }
+
+        for y in rect.top_left.1 .. rect.top_left.1 + outer_radius {
+            for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
+                let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.top_left.1 + outer_radius - 1);
+                if square_dist < square_radius {
+                    continue
+                } else if square_dist < square_outer_radius {
+                    unsafe { (*(*pixels)[y])[x] = inside_color.0; }
+                } else {
+                    unsafe { (*(*pixels)[y])[x] = outside_color.0; }
+                }
+            }
+        }
+
+        for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
+            for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
+                let square_dist = square_distance(x, y, rect.top_left.0 + outer_radius - 1, rect.bottom_right.1 - outer_radius);
+                if square_dist < square_radius {
+                    continue
+                } else if square_dist < square_outer_radius {
+                    unsafe { (*(*pixels)[y])[x] = inside_color.0; }
+                } else {
+                    unsafe { (*(*pixels)[y])[x] = outside_color.0; }
+                }
+            }
+        }
+
+        for y in rect.bottom_right.1 - outer_radius .. rect.bottom_right.1 {
+            for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
+                let square_dist = square_distance(x, y, rect.bottom_right.0 - outer_radius, rect.bottom_right.1 - outer_radius);
+                if square_dist < square_radius {
+                    continue
+                } else if square_dist < square_outer_radius {
+                    unsafe { (*(*pixels)[y])[x] = inside_color.0; }
+                } else {
+                    unsafe { (*(*pixels)[y])[x] = outside_color.0; }
                 }
             }
         }
@@ -184,56 +304,83 @@ impl State {
         // Draw the inside rect
         self.draw_rect(pixels, rect, inside_color);
         // Draw the border circles
-        self.draw_bordered_circles(pixels, rect, radius, 0, inside_color, outside_color);
+        self.draw_bubble_circles(pixels, rect, radius, 0, inside_color, outside_color);
+    }
+
+    /// This draws the stats like the time, power, and volume (probably in that order)
+    /// Outputs widths of each of the stats (time, power, volume)
+    pub fn draw_stats(&self, pixels: Pixels) -> (usize, usize, usize) {
+        let y_coord: f32 = self.display_height as f32 / 4.0 - config::FONT_SIZE as f32 / 2.0;
+
+        let time_x_coord = config::HORIZONTAL_PADDING;
+        let power_x_coord = time_x_coord + self.time.2 + config::TEXT_PADDING;
+        let volume_x_coord = power_x_coord + self.power.2 + config::TEXT_PADDING;
+
+        let time_width = self.draw_text(pixels, (time_x_coord, y_coord as usize), &self.time.0, self.time.1, config::BACKGROUND_COLOR);
+        let power_width = self.draw_text(pixels, (power_x_coord, y_coord as usize), &self.power.0, self.power.1, config::BACKGROUND_COLOR);
+        let volume_width = self.draw_text(pixels, (volume_x_coord, y_coord as usize), &self.volume.0, self.volume.1, config::BACKGROUND_COLOR);
+
+        (time_width, power_width, volume_width)
     }
 
     /// This draws the workspace bubbles to the display
     pub fn draw_workspaces(&self, pixels: Pixels, workspaces: &[WorkspaceState]) {
-        // Voodoo magic aligning bullshit
-        let y_coord: f32 = 3.0 * self.display_height as f32 / 4.0 - config::WORKSPACE_BUBBLE_HEIGHT as f32 / 2.0;
+        let y_coord: usize = config::VERTICAL_PADDING + config::FONT_SIZE as usize + config::ROW_PADDING;
 
-        for i in 0..config::DISPLAYED_WORKSPACES {
-            let x_coord: f32 = self.display_width as f32 / 2.0 + (i as f32 - config::DISPLAYED_WORKSPACES as f32 / 2.0) * (config::WORKSPACE_BUBBLE_WIDTH + config::WORKSPACE_BUBBLE_PADDING) as f32;
+        for i in 0..config::NUM_WORKSPACES {
+            let x_coord: f32 = self.display_width as f32 / 2.0 + (i as f32 - config::NUM_WORKSPACES as f32 / 2.0) * (config::WORKSPACE_BUBBLE_WIDTH + config::WORKSPACE_BUBBLE_PADDING) as f32;
             let color = match workspaces[i] {
-                WorkspaceState::Active => config::BLUE,
-                WorkspaceState::InactiveWithWindows => config::BACKGROUND_BLUE,
-                WorkspaceState::InactiveEmpty => config::BACKGROUND2,
+                WorkspaceState::Active => config::WORKSPACE_ACTIVE_COLOR,
+                WorkspaceState::Inactive => config::WORKSPACE_INACTIVE_COLOR,
+                WorkspaceState::Empty => config::WORKSPACE_EMPTY_COLOR,
             };
             let rect = Rectangle {
-                top_left: (x_coord as usize, y_coord as usize),
-                bottom_right: (x_coord as usize + config::WORKSPACE_BUBBLE_WIDTH, y_coord as usize + config::WORKSPACE_BUBBLE_HEIGHT),
+                top_left: (x_coord as usize, y_coord),
+                bottom_right: (x_coord as usize + config::WORKSPACE_BUBBLE_WIDTH, y_coord + config::WORKSPACE_BUBBLE_HEIGHT),
             };
-            self.draw_bubble(pixels, rect, config::WORKSPACE_BUBBLE_RADIUS, color, config::BACKGROUND0);
+            self.draw_bubble(pixels, rect, config::WORKSPACE_BUBBLE_RADIUS, color, config::BACKGROUND_COLOR);
         }
     }
 
     /// This draws all of the information to the display, including the current workspace, battery percentage, time, and volume
-    pub fn draw_display(&self, pixels: Pixels) {
+    /// Outputs widths of each of the stats (time, power, volume)
+    pub fn draw_display(&self, pixels: Pixels) -> (usize, usize, usize) {
         let display = Rectangle {
             top_left: (0, 0),
             bottom_right: (self.display_width, self.display_height),
         };
 
         // Fill the display
-        self.draw_rect(pixels, display, config::BACKGROUND0);
-
-        // If BORDER_THICKNESS is too large, the function won't work as intended
-        if config::BORDER_THICKNESS < self.display_width && config::BORDER_THICKNESS < self.display_height {
-            self.draw_border(pixels, config::BACKGROUND0);
-        }
-
-        // If BORDER_RADIUS or BORDER_THICKNESS is too large, the circle drawing function won't work as intended, so we have to check that the circles won't overlap
-        if config::BORDER_RADIUS + config::BORDER_THICKNESS < self.display_width / 2 && config::BORDER_RADIUS + config::BORDER_THICKNESS < self.display_height / 2 {
-            // Draw circles for the edges of the rectangle
-            self.draw_bordered_circles(pixels, display, config::BORDER_RADIUS, config::BORDER_THICKNESS, config::BACKGROUND1, config::TRANSPARENT);
-        }
-
-        // The bounds check for this was annoying enough that I decided not to write it
+        self.draw_rect(pixels, display, config::BACKGROUND_COLOR);
+        // Draw the border
+        self.draw_border(pixels, config::BORDER_THICKNESS, config::BORDER_COLOR);
+        // Draw circles for the edges of the rectangle
+         self.draw_bordered_circles(pixels, display, config::BORDER_RADIUS, config::BORDER_THICKNESS, config::BORDER_COLOR, config::TRANSPARENT);
+        // Draw the workspaces
         self.draw_workspaces(pixels, &self.workspaces);
+        // Draw the stats like the time, volume, and power
+        let new_widths = self.draw_stats(pixels);
 
-        self.draw_text(pixels, (20, 14), &self.time.0, self.time.1, config::BACKGROUND0);
-        self.draw_text(pixels, (130, 14), &self.power.0, self.power.1, config::BACKGROUND0);
-        self.draw_text(pixels, (200, 14), &self.volume.0, self.volume.1, config::BACKGROUND0);
-        //self.draw_text(pixels, (20, 14), "MaPPdD!", config::RED, config::BACKGROUND0);
+        new_widths
+    }
+
+    /// Get the width that the display should be
+    pub fn get_desired_width(&self) -> usize {
+        let sides = config::HORIZONTAL_PADDING * 2;
+        let time_text = self.time.2;
+        let power_text = self.power.2;
+        let volume_text = self.volume.2;
+        let bubbles = config::WORKSPACE_BUBBLE_WIDTH * config::NUM_WORKSPACES + config::WORKSPACE_BUBBLE_PADDING * (config::NUM_WORKSPACES.checked_sub(1).unwrap_or(0));
+        let text_padding = config::TEXT_PADDING * 2;
+        sides + usize::max(time_text + power_text + volume_text + text_padding, bubbles)
+    }
+
+    /// Get the height that the display should be
+    pub fn get_desired_height(&self) -> usize {
+        let sides = config::VERTICAL_PADDING * 2;
+        let text = config::FONT_SIZE as usize;
+        let row_padding = config::ROW_PADDING;
+        let bubbles = config::WORKSPACE_BUBBLE_HEIGHT;
+        sides + text + row_padding + bubbles
     }
 }

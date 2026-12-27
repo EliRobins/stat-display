@@ -8,7 +8,7 @@ build = "build.rs"
 fontdue = "0.9.5"
 signal-hook = "0.4.6"
 time = { version = "0.3.55", features = [ "local-offset" ] }
-timer = { path = "/home/eli/coding/rust/projects/libs/timer" }
+timer = { path = "timer" }
 
 [build-dependencies]
 cc = "1.16.0"

@@ -128,6 +128,13 @@ impl ClientState {
         }
     }
 
+    /// Sets the size of the display
+    pub fn set_size(&self, width: u32, height: u32) {
+        unsafe {
+            c_wrapper::set_size(self.0, width, height);
+        }
+    }
+
     /// Gets the time of the last frame
     pub fn get_last_frame_time(&self) -> u32 {
         unsafe {
@@ -194,6 +201,7 @@ mod c_wrapper {
         pub fn init(config: *const SurfaceConfig, user_data: *mut ffi::c_void) -> Opaque;
         pub fn display_dispatch(client_state: Opaque) -> ffi::c_int;
         pub fn should_close(client_state: Opaque) -> bool;
+        pub fn set_size(client_state: Opaque, width: u32, height: u32);
         pub fn get_last_frame_time(client_state: Opaque) -> u32;
         pub fn get_dt(client_state: Opaque) -> u32;
         pub fn get_width(client_state: Opaque) -> ffi::c_int;

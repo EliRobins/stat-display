@@ -39,6 +39,8 @@ ClientState *init(SurfaceConfig *config, void *user_data);
 int display_dispatch(ClientState *client_state);
 // Whether or not the display should close
 bool should_close(ClientState *client_state);
+// Set the size of the display
+void set_size(ClientState *client_state, uint32_t width, uint32_t height);
 // The time of the last frame
 uint32_t get_last_frame(ClientState *client_state);
 // The time difference between frames

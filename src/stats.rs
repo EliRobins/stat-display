@@ -73,7 +73,7 @@ pub fn get_workspaces() -> Result<Vec<WorkspaceState>> {
 
     let mut workspaces = Vec::new();
     // Initialize the workspaces vec as full of inactive and empty workspaces
-    workspaces.resize_with(config::DISPLAYED_WORKSPACES, || WorkspaceState::InactiveEmpty);
+    workspaces.resize_with(config::NUM_WORKSPACES, || WorkspaceState::Empty);
 
     // Spawn a new hyprctl command
     let mut hyprctl = Command::new("hyprctl");
@@ -96,7 +96,7 @@ pub fn get_workspaces() -> Result<Vec<WorkspaceState>> {
         if num.checked_sub(1).unwrap_or(0) < workspaces.len() {
             // If the workspace was outputted by the command, it is either the active workspace or inactive with windows
             // Since we'll set the active workspace later, we don't have to check repeatedly here
-            workspaces[num.checked_sub(1).unwrap_or(0)] = WorkspaceState::InactiveWithWindows;
+            workspaces[num.checked_sub(1).unwrap_or(0)] = WorkspaceState::Inactive;
         }
     }
 

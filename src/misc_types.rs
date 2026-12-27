@@ -1,8 +1,10 @@
+pub type Pixels = *mut [*mut [u32]];
+
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug)]
 pub enum WorkspaceState {
     Active,
-    InactiveWithWindows,
-    InactiveEmpty,
+    Inactive,
+    Empty,
 }
 
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
@@ -14,8 +16,8 @@ pub struct Rectangle {
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
 pub struct Color(pub u32);
 
-fn lerp(x: u8, y: u8, t: f32) -> u8 {
-    (f32::from(x) * (1.0 - t) + f32::from(y) * t) as u8
+const fn lerp(x: u8, y: u8, t: f32) -> u8 {
+    (x as f32 * (1.0 - t) + y as f32 * t) as u8
 }
 
 impl Color {
@@ -43,14 +45,16 @@ impl Color {
         (self.0 >> 24) as u8
     }
 
-    pub fn lerp_components(x: Self, y: Self, (t_red, t_green, t_blue): (f32, f32, f32)) -> Self {
+    pub const fn lerp_components(x: Self, y: Self, (t_red, t_green, t_blue, t_alpha): (f32, f32, f32, f32)) -> Self {
         let lerped_red = lerp(x.red(), y.red(), t_red);
         let lerped_green = lerp(x.green(), y.green(), t_green);
         let lerped_blue = lerp(x.blue(), y.blue(), t_blue);
-        let lerped_alpha = lerp(x.alpha(), y.alpha(), 0.5);
+        let lerped_alpha = lerp(x.alpha(), y.alpha(), t_alpha);
 
         Self::new(lerped_red, lerped_green, lerped_blue, lerped_alpha)
     }
-}
 
-pub type Pixels = *mut [*mut [u32]];
+    pub const fn lerp(x: Self, y: Self, t: f32) -> Self {
+        Self::lerp_components(x, y, (t, t, t, t))
+    }
+}

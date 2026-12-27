@@ -4,45 +4,75 @@ use crate::{
 };
 
 pub const TRANSPARENT: Color = Color(0x00000000); // Used for drawing the display when it's not visible
+                                                  //
+// << 24 is so that it aligns properly with the colors
+pub const BACKGROUND_OPACITY: u32 = 0xE8 << 24;
+pub const FOREGROUND_OPACITY: u32 = 0xFF << 24;
 
-pub const BACKGROUND_OPACITY: u32 = 0xE8 << 24; // << 24 is so that it aligns properly with the colors
+macro_rules! bg_color {
+    ( $color: expr ) => {
+        Color($color + BACKGROUND_OPACITY)
+    }
+}
 
-// These colors are for the everforest color scheme
-pub const RED             : Color = Color(0xE67E80 + BACKGROUND_OPACITY);
-pub const BLUE            : Color = Color(0x7FBBB3 + BACKGROUND_OPACITY); // The color for the active workspace
-pub const PURPLE          : Color = Color(0xD699B6 + BACKGROUND_OPACITY);
-pub const AQUA            : Color = Color(0x83C092 + BACKGROUND_OPACITY);
-pub const BACKGROUND0     : Color = Color(0x2D353B + BACKGROUND_OPACITY); // The main background color
-pub const BACKGROUND1     : Color = Color(0x343F44 + BACKGROUND_OPACITY); // The border color
-pub const BACKGROUND2     : Color = Color(0x3D484D + BACKGROUND_OPACITY); // The color for inactive workspaces without any windows
-pub const BACKGROUND_BLUE : Color = Color(0x3A515D + BACKGROUND_OPACITY); // The color for inactive workspaces with windows
+macro_rules! fg_color {
+    ( $color: expr ) => {
+        Color($color + FOREGROUND_OPACITY)
+    }
+}
 
-pub const BORDER_RADIUS : usize = 35; // The radius of the rounding at the display's corners
-pub const BORDER_THICKNESS : usize = 1; // The thickness of the border
+// Colors
+pub const BACKGROUND_COLOR : Color = bg_color!(0x2D353B);
+pub const BORDER_COLOR     : Color = bg_color!(0x343F44);
 
-pub const DISPLAYED_WORKSPACES: usize = 4;
+pub const WORKSPACE_ACTIVE_COLOR   : Color = fg_color!(0x7FBBB3);
+pub const WORKSPACE_INACTIVE_COLOR : Color = fg_color!(0x3A515D);
+pub const WORKSPACE_EMPTY_COLOR    : Color = fg_color!(0x3D484D);
+
+pub const TIME_COLOR        : Color = fg_color!(0x7FBBB3);
+pub const VOLUME_COLOR      : Color = fg_color!(0xD699B6);
+pub const POWER_FULL_COLOR  : Color = fg_color!(0x83C092);
+pub const POWER_EMPTY_COLOR : Color = fg_color!(0xE67E80);
+
+// Layout config
+pub const HORIZONTAL_PADDING: usize = 22;
+pub const VERTICAL_PADDING: usize = 18;
+pub const ROW_PADDING: usize = 10;
+pub const TEXT_PADDING: usize = 20;
+pub const WORKSPACE_BUBBLE_PADDING: usize = 5;
 pub const WORKSPACE_BUBBLE_WIDTH: usize = 35;
 pub const WORKSPACE_BUBBLE_HEIGHT: usize = 20;
+
+// Border config
+pub const BORDER_RADIUS    : usize = 30; // The radius of the rounding at the display's corners
+pub const BORDER_THICKNESS : usize = 2; // The thickness of the border
+
+// Workspace bubble config
+pub const NUM_WORKSPACES: usize = 4;
 pub const WORKSPACE_BUBBLE_RADIUS: usize = 10;
-pub const WORKSPACE_BUBBLE_PADDING: usize = 5;
 
 // Window settings
-pub const WIDTH:  u32 = 300;
-pub const HEIGHT: u32 = 80;
 pub const TITLE: &str = "Stat Display";
 pub const ANCHOR: Anchor = Anchor { top: true, right: true, left: false, bottom: false };
 pub const LAYER: Layer = Layer::Top; // This should put it above most other things. If there are issues, try Layer::Overlay
-pub const MARGINS: Margins = Margins { top: 10, right: 10, left: 0, bottom: 0 };
+pub const MARGINS: Margins = Margins { top: 10, right: 10, left: 10, bottom: 10 };
+
+// Timer intervals
+pub const WORKSPACES_INTERVAL: f64 = 0.05;
+pub const TIME_INTERVAL: f64 = 1.0;
+pub const VOLUME_INTERVAL: f64 = 0.05;
+pub const POWER_INTERVAL: f64 = 3.0;
 
 // Font used to display the time, volume, and power
-pub const FONT: &str = "../JetBrainsMonoNerdFont-Bold.ttf";
-pub const FONT_SIZE: u32 = 19;
+pub const FONT: &[u8] = include_bytes!("../JetBrainsMonoNerdFont-Bold.ttf");
+pub const FONT_SIZE: u32 = 18;
 pub const LETTER_SPACING: usize = 2;
+pub const SPACE_WIDTH: usize = 5;
 
 /// Format the time output from the get_time function as a nice-looking string
 pub fn format_time(time: (u8, u8)) -> String {
-    // Magic modular fuckery to make the hour between 1 and 12 instead of 0 and 11
-    let hour = ((time.0 as i32 - 1) % 12 - 1) as u8;
+    // Making the hour show 12 correctly instead of 0
+    let hour = if time.0 % 12 != 0 { time.0 % 12 } else { 12 };
 
     let is_am = time.0 < 12;
     let am_pm_string = if is_am { "AM" } else { "PM" };
@@ -74,17 +104,17 @@ pub fn format_power((power, charging): (u8, bool)) -> String {
     format!("{}% {}", power, icons[index as usize])
 }
 
-/// Outputs a certain color for the time text based on the time
-pub const fn color_time(_time: (u8, u8)) -> Color {
-    BLUE
+/// Outputs the right color for the time text
+pub const fn color_time(_: (u8, u8)) -> Color {
+    TIME_COLOR
 }
 
-/// Outputs a certain color for the volume text based on the volume
-pub const fn color_volume((_volume, _unmuted): (u8, bool)) -> Color {
-    PURPLE
+/// Outputs the right color for the volume text
+pub const fn color_volume((_, _): (u8, bool)) -> Color {
+    VOLUME_COLOR
 }
 
 /// Outputs a certain color for the power text based on the power
-pub const fn color_power((power, _charging): (u8, bool)) -> Color {
-    if power < 20 { RED } else { AQUA }
+pub const fn color_power((power, _): (u8, bool)) -> Color {
+    Color::lerp(POWER_EMPTY_COLOR, POWER_FULL_COLOR, power as f32 / 100.0)
 }

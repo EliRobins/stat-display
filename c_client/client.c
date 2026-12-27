@@ -254,6 +254,10 @@ bool should_close(ClientState *client_state) {
     return client_state->closed;
 }
 
+void set_size(ClientState *client_state, uint32_t width, uint32_t height) {
+    zwlr_layer_surface_v1_set_size(client_state->zwlr_layer_surface_v1, width, height);
+}
+
 uint32_t get_last_frame(ClientState *client_state) {
     return client_state->last_frame;
 }

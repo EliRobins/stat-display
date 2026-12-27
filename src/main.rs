@@ -24,7 +24,7 @@ fn render_pixels(pixels: Pixels, state: *mut State) {
 
     if shown {
         unsafe {
-            (*state).draw_display(pixels);
+            (*state).new_widths = Some((*state).draw_display(pixels));
         }
     } else {
         let display = Rectangle {
@@ -52,26 +52,21 @@ fn main() -> stats::Result<()> {
         iterator::Signals,
     };
 
+    let mut state = State::new()?;
+
     let config = SurfaceConfig {
-        width: config::WIDTH, height: config::HEIGHT,
+        width: state.get_desired_width() as u32, height: state.get_desired_height() as u32,
         title: String::from(config::TITLE),
         anchor: config::ANCHOR,
         layer: config::LAYER,
         margins: config::MARGINS,
         interactivity: Interactivity::None, // I can't see a reason this would ever need to be changed
     };
-
-    let mut state = State::new();
     // Initialize the client state based on our config, giving it a reference to
     // state so that we can access it later in the render_pixels function.
     let client_state = ClientState::init(config, &mut state);
 
-    let mut time_machine = TimeMachine::new(
-        0.05 /* hyprland */,
-        1.0 /* time */,
-        0.05 /* volume */,
-        3.0 /* power */,
-   );
+    let mut time_machine = TimeMachine::new(config::WORKSPACES_INTERVAL, config::TIME_INTERVAL, config::VOLUME_INTERVAL, config::POWER_INTERVAL);
 
     // Create a new signal receiver to process the SIGUSR1 signal
     let mut signals = Signals::new(&[signal::SIGUSR1]).expect("signal creation should work");
@@ -88,15 +83,6 @@ fn main() -> stats::Result<()> {
         }
     });
 
-    // Initialize everything properly
-    state.workspaces = get_workspaces()?;
-    let time = get_time()?;
-    state.time = (format_time(time), color_time(time));
-    let power = get_power()?;
-    state.power = (format_power(power), color_power(power));
-    let volume = get_volume()?;
-    state.volume = (format_volume(volume), color_volume(volume));
-
     while client_state.display_dispatch() {
         state.dt = client_state.get_dt();
 
@@ -111,23 +97,35 @@ fn main() -> stats::Result<()> {
 
         if time_machine.tick_time() {
             let time = get_time()?;
-            state.time = (format_time(time), color_time(time));
-            // TODO remove later
-            // println!("Time: {}", state.time.0);
+            let formatted_time = format_time(time);
+            let time_width = state.get_text_width(&formatted_time);
+            state.time = (formatted_time, color_time(time), time_width);
         }
 
         if time_machine.tick_power() {
             let power = get_power()?;
-            state.power = (format_power(power), color_power(power));
-            // TODO remove later
-            // println!("Power: {}", state.power.0);
+            let formatted_power = format_power(power);
+            let power_width = state.get_text_width(&formatted_power);
+            state.power = (formatted_power, color_power(power), power_width);
         }
 
         if time_machine.tick_volume() {
             let volume = get_volume()?;
-            state.volume = (format_volume(volume), color_volume(volume));
-            // TODO remove later
-            // println!("Volume: {}", state.volume.0);
+            let formatted_volume = format_volume(volume);
+            let volume_width = state.get_text_width(&formatted_volume);
+            state.volume = (formatted_volume, color_volume(volume), volume_width);
+        }
+
+        if let Some(new_widths) = state.new_widths {
+            state.time.2 = new_widths.0;
+            state.power.2 = new_widths.1;
+            state.volume.2 = new_widths.2;
+
+            let desired_width = state.get_desired_width();
+
+            // We don't need to change the height since it doesn't
+            // depend on anything that changes while running it
+            client_state.set_size(desired_width as u32, state.display_height as u32);
         }
     }
 
