@@ -1,5 +1,5 @@
 use crate::{
-    misc_types::Color,
+    misc_types::{Color, Padding},
     client::{Anchor, Layer, Margins},
 };
 
@@ -35,9 +35,8 @@ pub const POWER_FULL_COLOR  : Color = fg_color!(0x83C092);
 pub const POWER_EMPTY_COLOR : Color = fg_color!(0xE67E80);
 
 // Layout config
-pub const HORIZONTAL_PADDING: usize = 22;
-pub const VERTICAL_PADDING: usize = 18;
-pub const ROW_PADDING: usize = 10;
+pub const PADDING: Padding = Padding { top: 15, bottom: 15, left: 22, right: 22 };
+pub const ROW_PADDING: usize = 15;
 pub const TEXT_PADDING: usize = 20;
 pub const WORKSPACE_BUBBLE_PADDING: usize = 5;
 pub const WORKSPACE_BUBBLE_WIDTH: usize = 35;
@@ -79,15 +78,23 @@ pub fn format_time(time: (u8, u8)) -> String {
 
     let minute = time.1;
 
+    // Each icon corresponds to a different hour of the day, from 1-12 (corresponding to indices 0-11)
+    let icons = [ "󱑋", "󱑌", "󱑍", "󱑎", "󱑏", "󱑐", "󱑑", "󱑒", "󱑓", "󱑔", "󱑕", "󱑖" ];
+
     // The :02 makes sure that the minute is padded with a leading 0 if it's less than 10
-    format!("{}:{:02} {} ", hour, minute, am_pm_string)
+    format!("{}:{:02} {} {}", hour, minute, am_pm_string, icons[usize::from(hour - 1)])
 }
 
 /// Format the volume output from the get_volume function as a nice-looking string
 pub fn format_volume((volume, unmuted): (u8, bool)) -> String {
     if unmuted {
-        let symbol = if volume < 50 { "" } else { "" };
-        format!("{}% {}", volume, symbol)
+        let icon = match volume {
+            0 => "",
+            vol if vol <= 33 => "",
+            vol if vol <= 67 => "", // 67
+            _ => "",
+        };
+        format!("{}% {}", volume, icon)
     } else {
         format!("{}% ", volume)
     }
@@ -98,10 +105,13 @@ pub fn format_power((power, charging): (u8, bool)) -> String {
     let default_icons = vec!["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"];
     let charging_icons = vec!["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"];
 
-    let percentage = f32::from(power) / 100.0;
+    // Select the list of icons to use based on whether or not the battery is charging
     let icons = if charging { charging_icons } else { default_icons };
-    let index = u8::min((percentage * 10.0) as u8, 10);
-    format!("{}% {}", power, icons[index as usize])
+
+    // Determine the correct list index based on the percentage
+    let index = usize::min(power as usize / 10, 10);
+
+    format!("{}% {}", power, icons[index])
 }
 
 /// Outputs the right color for the time text

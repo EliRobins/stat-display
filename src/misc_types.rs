@@ -14,6 +14,14 @@ pub struct Rectangle {
 }
 
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
+pub struct Padding {
+    pub top: usize,
+    pub bottom: usize,
+    pub left: usize,
+    pub right: usize,
+}
+
+#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
 pub struct Color(pub u32);
 
 const fn lerp(x: u8, y: u8, t: f32) -> u8 {

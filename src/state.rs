@@ -261,6 +261,7 @@ impl State {
 
     /// This draws the outside of a circle bounded in a square; the part of the square not in the circle. On the boundary, it draws a border
     /// It does this four times, for each corner of a rectangle
+    /// TODO make the borders look nicer please, probably with subpixel coloring
     pub fn draw_bubble_circles(&self, pixels: Pixels, rect: Rectangle, radius: usize, thickness: usize, inside_color: Color, outside_color: Color) {
         let outer_radius = radius + thickness;
 
@@ -336,22 +337,22 @@ impl State {
     /// This draws the stats like the time, power, and volume (probably in that order)
     /// Outputs widths of each of the stats (time, power, volume)
     pub fn draw_stats(&self, pixels: Pixels) -> (usize, usize, usize) {
-        let y_coord: f32 = self.display_height as f32 / 4.0 - config::FONT_SIZE as f32 / 2.0;
+        let y_coord: usize = config::PADDING.top;
 
-        let time_x_coord = config::HORIZONTAL_PADDING;
+        let time_x_coord = config::PADDING.left;
         let power_x_coord = time_x_coord + self.time.2 + config::TEXT_PADDING;
         let volume_x_coord = power_x_coord + self.power.2 + config::TEXT_PADDING;
 
-        let time_width = self.draw_text(pixels, (time_x_coord, y_coord as usize), &self.time.0, self.time.1, config::BACKGROUND_COLOR);
-        let power_width = self.draw_text(pixels, (power_x_coord, y_coord as usize), &self.power.0, self.power.1, config::BACKGROUND_COLOR);
-        let volume_width = self.draw_text(pixels, (volume_x_coord, y_coord as usize), &self.volume.0, self.volume.1, config::BACKGROUND_COLOR);
+        let time_width = self.draw_text(pixels, (time_x_coord, y_coord), &self.time.0, self.time.1, config::BACKGROUND_COLOR);
+        let power_width = self.draw_text(pixels, (power_x_coord, y_coord), &self.power.0, self.power.1, config::BACKGROUND_COLOR);
+        let volume_width = self.draw_text(pixels, (volume_x_coord, y_coord), &self.volume.0, self.volume.1, config::BACKGROUND_COLOR);
 
         (time_width, power_width, volume_width)
     }
 
     /// This draws the workspace bubbles to the display
     pub fn draw_workspaces(&self, pixels: Pixels, workspaces: &[WorkspaceState]) {
-        let y_coord: usize = config::VERTICAL_PADDING + config::FONT_SIZE as usize + config::ROW_PADDING;
+        let y_coord: usize = config::PADDING.top + config::FONT_SIZE as usize + config::ROW_PADDING;
 
         for i in 0..config::NUM_WORKSPACES {
             let x_coord: f32 = self.display_width as f32 / 2.0 + (i as f32 - config::NUM_WORKSPACES as f32 / 2.0) * (config::WORKSPACE_BUBBLE_WIDTH + config::WORKSPACE_BUBBLE_PADDING) as f32;
@@ -392,7 +393,7 @@ impl State {
 
     /// Get the width that the display should be
     pub fn get_desired_width(&self) -> usize {
-        let sides = config::HORIZONTAL_PADDING * 2;
+        let sides = config::PADDING.left + config::PADDING.right;
         let time_text = self.time.2;
         let power_text = self.power.2;
         let volume_text = self.volume.2;
@@ -403,7 +404,7 @@ impl State {
 
     /// Get the height that the display should be
     pub fn get_desired_height(&self) -> usize {
-        let sides = config::VERTICAL_PADDING * 2;
+        let sides = config::PADDING.top + config::PADDING.bottom;
         let text = config::FONT_SIZE as usize;
         let row_padding = config::ROW_PADDING;
         let bubbles = config::WORKSPACE_BUBBLE_HEIGHT;

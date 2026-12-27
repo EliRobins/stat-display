@@ -6,7 +6,7 @@ mod state;
 mod misc_types;
 
 use state::State;
-use misc_types::*;
+use misc_types::{Rectangle, Pixels, WorkspaceState};
 
 // This needs to be implemented here so that we can use the State struct (casted from a void *)
 // Sorry for all the unsafe code but I can't be bothered to make a proper safe wrapper
