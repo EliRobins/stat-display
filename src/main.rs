@@ -119,7 +119,7 @@ fn main() {
 
     // Initialize the client state based on our config, giving it a reference to
     // state so that we can access it later in the render_pixels function.
-    let client_state = ClientState::new(config, &mut state, render_pixels);
+    let client_state = ClientState::new(&mut state, config, render_pixels);
 
     let mut time_machine = TimeMachine::new(intervals::WORKSPACES, intervals::TIME, intervals::VOLUME, intervals::POWER);
 

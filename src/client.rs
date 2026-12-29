@@ -220,7 +220,7 @@ fn construct_pixel_renderer_box<T: 'static>(render_pixels: impl Fn(&mut Pixels, 
 #[allow(dead_code)]
 impl<T: 'static> ClientState<T> {
     /// Initialize the client state based on a config and a pointer to user data
-    pub fn new(config: SurfaceConfig, user_data: &mut T, render_pixels: impl Fn(&mut Pixels, &mut T) + 'static) -> Self {
+    pub fn new(user_data: &mut T, config: SurfaceConfig, render_pixels: impl Fn(&mut Pixels, &mut T) + 'static) -> Self {
         use std::ptr;
 
         let c_config = &config.into() as *const c_wrapper::SurfaceConfig;
