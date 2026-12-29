@@ -130,8 +130,7 @@ pub fn power() -> Result<(u8, bool)> {
     let mut trimmed_lines = output_string.lines().map(str::trim);
 
     // Get the first line that says the state (not sure if several lines might have this if there are several batteries)
-    // This is cloned so that we can use it again to find the percentages
-    let state_line = trimmed_lines.clone()
+    let state_line = trimmed_lines
         .find(|line| line.split(' ').next() == Some("state:"))
         .ok_or(Error::ParsingFailed(Power))?;
     // Similarly, get the first line that says the percentage
