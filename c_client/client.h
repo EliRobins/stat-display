@@ -33,25 +33,26 @@ typedef struct {
     uint32_t interactivity;
 } SurfaceConfig;
 
-// Initializes a client based on a SurfaceConfig
-ClientState *init(SurfaceConfig *config, void *user_data);
+// Initializes a client based on a SurfaceConfig and a render_pixels function
+ClientState *init_client(SurfaceConfig *config, void *user_data, const void *pixel_renderer);
 // This is blocking
 int display_dispatch(ClientState *client_state);
 // Whether or not the display should close
-bool should_close(ClientState *client_state);
+bool should_close(const ClientState *client_state);
 // Set the size of the display
 void set_size(ClientState *client_state, uint32_t width, uint32_t height);
 // The time of the last frame
-uint32_t get_last_frame(ClientState *client_state);
+uint32_t get_last_frame(const ClientState *client_state);
 // The time difference between frames
-uint32_t get_dt(ClientState *client_state);
+uint32_t get_dt(const ClientState *client_state);
 // The width of the display
-int get_width(ClientState *client_state);
+int get_width(const ClientState *client_state);
 // The height of the display
-int get_height(ClientState *client_state);
+int get_height(const ClientState *client_state);
+// Drops the reference to the pixel renderer initially passed in
+void discard_pixel_renderer(ClientState *client_state);
 
-// This is not implemented in client.c
-// Since this is the only function you would ever really have to change, splitting it up makes everything seem a lot simpler than it actually is
-void render_pixels(uint32_t *pixels, int width, int height, void *data);
+// Not implemented in client.c
+void render_pixels(uint32_t* pixels, int width, int height, void *data, const void *pixel_renderer);
 
 #endif

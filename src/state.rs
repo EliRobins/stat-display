@@ -1,5 +1,8 @@
-use crate::config;
-use crate::misc_types::*;
+use crate::{
+    client::{Color, Pixels},
+    misc_types::{WorkspaceState, Rectangle},
+    config,
+};
 use fontdue::{Font, FontSettings};
 
 /// Wraps a `fontdue::Font` so that `Default` can be implemented with the

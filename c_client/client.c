@@ -71,6 +71,8 @@ struct client_state {
     uint32_t dt;
     int width, height;
     bool closed;
+    // Pixel renderer (this is a FnOnce(*mut u32, ffi::c_int, ffi::c_int, *mut ffi::c_void) in rust)
+    const void *pixel_renderer;
 };
 
 static void wl_buffer_release(void *UNUSED(data), struct wl_buffer *wl_buffer) {
@@ -102,8 +104,12 @@ static struct wl_buffer *draw_frame(ClientState *client_state) {
     wl_shm_pool_destroy(pool);
     close(fd);
 
-    // This is a user-defined function to fill in the pixels, possibly based on their state (client_state->user_data)
-    render_pixels(data, width, height, client_state->user_data);
+    // Checking to ensure that the user hasn't already reclaimed the
+    // client_state->pixel_renderer from the discard_pixel_renderer function
+    if (client_state->pixel_renderer != NULL) {
+        // This is a user-defined function to fill in the pixels
+        render_pixels(data, width, height, client_state->user_data, client_state->pixel_renderer);
+    }
 
     munmap(data, size);
     wl_buffer_add_listener(buffer, &wl_buffer_listener, NULL);
@@ -203,12 +209,14 @@ static const struct wl_registry_listener wl_registry_listener = {
 };
 
 // Initialize the client state based on a SurfaceConfig
-ClientState *init(SurfaceConfig *config, void *user_data) {
+ClientState *init_client(SurfaceConfig *config, void *user_data, const void *pixel_renderer) {
     ClientState *client_state = malloc(sizeof(ClientState));
     // Set the client's dimensions to those specified by the config
     client_state->width = config->width, client_state->height = config->height;
     // Store a pointer to the user's data so that they can access whatever they need to draw the display
     client_state->user_data = user_data;
+    // Store the pixel renderer
+    client_state->pixel_renderer = pixel_renderer;
 
     // Couldn't even tell you
     client_state->wl_display = wl_display_connect(NULL);
@@ -252,7 +260,7 @@ int display_dispatch(ClientState *client_state) {
     return wl_display_dispatch(client_state->wl_display);
 }
 
-bool should_close(ClientState *client_state) {
+bool should_close(const ClientState *client_state) {
     return client_state->closed;
 }
 
@@ -260,18 +268,22 @@ void set_size(ClientState *client_state, uint32_t width, uint32_t height) {
     zwlr_layer_surface_v1_set_size(client_state->zwlr_layer_surface_v1, width, height);
 }
 
-uint32_t get_last_frame(ClientState *client_state) {
+uint32_t get_last_frame(const ClientState *client_state) {
     return client_state->last_frame;
 }
 
-uint32_t get_dt(ClientState *client_state) {
+uint32_t get_dt(const ClientState *client_state) {
     return client_state->dt;
 }
 
-int get_width(ClientState *client_state) {
+int get_width(const ClientState *client_state) {
     return client_state->width;
 }
 
-int get_height(ClientState *client_state) {
+int get_height(const ClientState *client_state) {
     return client_state->height;
+}
+
+void discard_pixel_renderer(ClientState *client_state) {
+    client_state->pixel_renderer = NULL;
 }

@@ -1,6 +1,6 @@
 use crate::{
-    misc_types::{Color, Padding},
-    client::{Anchor, Layer, Margins},
+    misc_types::Padding,
+    client::{Anchor, Layer, Margins, Color},
 };
 
 pub const TRANSPARENT: Color = Color::new(0, 0, 0, 0); // Used for drawing the display when it's not visible

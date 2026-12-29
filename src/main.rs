@@ -6,7 +6,8 @@ mod state;
 mod misc_types;
 
 use state::State;
-use misc_types::{Rectangle, Pixels, WorkspaceState};
+use misc_types::{Rectangle, WorkspaceState};
+use client::Pixels;
 
 // This needs to be implemented here so that we can use the State struct (casted from a void *)
 // Sorry for all the unsafe code but I can't be bothered to make a proper safe wrapper
@@ -52,7 +53,7 @@ fn main() -> stats::Result<()> {
     };
     // Initialize the client state based on our config, giving it a reference to
     // state so that we can access it later in the render_pixels function.
-    let client_state = ClientState::init(config, &mut state);
+    let client_state = ClientState::new(config, &mut state, render_pixels);
 
     let mut time_machine = TimeMachine::new(config::WORKSPACES_INTERVAL, config::TIME_INTERVAL, config::VOLUME_INTERVAL, config::POWER_INTERVAL);
 
