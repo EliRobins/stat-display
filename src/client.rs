@@ -45,9 +45,9 @@ impl From<Layer> for u32 {
     fn from(layer: Layer) -> Self {
         match layer {
             Layer::Background => 0,
-            Layer::Bottom => 1,
-            Layer::Top => 2,
-            Layer::Overlay => 3,
+            Layer::Bottom     => 1,
+            Layer::Top        => 2,
+            Layer::Overlay    => 3,
         }
     }
 }
@@ -63,9 +63,9 @@ pub enum Interactivity {
 impl From<Interactivity> for u32 {
     fn from(interactivity: Interactivity) -> Self {
         match interactivity {
-            Interactivity::None => 0,
+            Interactivity::None      => 0,
             Interactivity::Exclusive => 1,
-            Interactivity::OnDemand => 2,
+            Interactivity::OnDemand  => 2,
         }
     }
 }
@@ -390,11 +390,15 @@ mod c_wrapper {
     #[unsafe(no_mangle)]
     pub extern "C" fn render_pixels(pixels: *mut u32, width: ffi::c_int, height: ffi::c_int, data: *mut ffi::c_void, c_pixel_renderer: *const ffi::c_void) {
         let pixel_renderer = unsafe {
+            // Get the boxed pixel renderer back from the C void pointer
+            // Casting to a mut pointer here is fine since we'll put it back afterwards
             Box::from_raw(c_pixel_renderer.cast_mut().cast::<PixelRendererBox>())
         };
 
+        // Call the pixel renderer on the data passed in
         pixel_renderer(pixels, width, height, data);
 
+        // Ensure that the pixel renderer doesn't get dropped at the end of this scope
         let _ = Box::into_raw(pixel_renderer);
     }
 }
