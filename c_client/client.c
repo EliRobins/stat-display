@@ -286,9 +286,26 @@ int get_height(const ClientState *client_state) {
 
 void destroy(ClientState *client_state) {
     client_state->pixel_renderer = NULL;
-    zwlr_layer_surface_v1_destroy(client_state->zwlr_layer_surface_v1);
-    zwlr_layer_shell_v1_destroy(client_state->zwlr_layer_shell_v1);
-    wl_surface_destroy(client_state->wl_surface);
-    wl_compositor_release(client_state->wl_compositor);
+
+    if (client_state->zwlr_layer_surface_v1 != NULL) {
+        zwlr_layer_surface_v1_destroy(client_state->zwlr_layer_surface_v1);
+        client_state->zwlr_layer_surface_v1 = NULL;
+    }
+
+    if (client_state->zwlr_layer_shell_v1 != NULL) {
+        zwlr_layer_shell_v1_destroy(client_state->zwlr_layer_shell_v1);
+        client_state->zwlr_layer_shell_v1 = NULL;
+    }
+
+    if (client_state->wl_surface != NULL) {
+        wl_surface_destroy(client_state->wl_surface);
+        client_state->wl_surface = NULL;
+    }
+
+    if (client_state->wl_compositor != NULL) {
+        wl_compositor_release(client_state->wl_compositor);
+        client_state->wl_compositor = NULL;
+    }
+
     *client_state = (ClientState) { 0 };
 }
