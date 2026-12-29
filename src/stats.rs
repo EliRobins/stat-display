@@ -31,7 +31,7 @@ impl fmt::Display for Location {
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub enum Error {
     CommandFailed(Location),
-    InvalidUTF8(Location),
+    InvalidUtf8(Location),
     ParsingFailed(Location),
 }
 
@@ -41,7 +41,7 @@ impl fmt::Display for Error {
         fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
             let text = match self {
                 Self::CommandFailed(location) => format!("command failed at {location}"),
-                Self::InvalidUTF8(location) => format!("invalid utf-8 at {location}"),
+                Self::InvalidUtf8(location) => format!("invalid utf-8 at {location}"),
                 Self::ParsingFailed(location) => format!("parsing failed at {location}"),
             };
 
@@ -60,7 +60,7 @@ fn get_active_workspace() -> Result<usize> {
     // Get information about the active workspace in a somewhat convenient format
     hyprctl.args(["activeworkspace"]);
     let output_bytes = hyprctl.output().map_err(|_| Error::CommandFailed(ActiveWorkspace))?.stdout;
-    let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(ActiveWorkspace))?;
+    let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUtf8(ActiveWorkspace))?;
     // Get the second thing on the first line (should be in the format "workspace # (#) ...")
     let num = output_string.split(' ').nth(1).ok_or(Error::ParsingFailed(ActiveWorkspace))?;
     // The number should be representable by a usize
@@ -81,7 +81,7 @@ pub fn get_workspaces() -> Result<Vec<WorkspaceState>> {
     // Get a list of workspaces in a format we have to figure out how to deal with
     hyprctl.args(["workspaces"]);
     let output_bytes = hyprctl.output().map_err(|_| Error::CommandFailed(Workspaces))?.stdout;
-    let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(Workspaces))?;
+    let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUtf8(Workspaces))?;
     // Filter out the lines that are empty or begin with whitespace, since those are the ones that have the information we want
     let workspaces_lines = output_string.lines().filter(|line| !line.is_empty() && match line.chars().next() {
         Some(ch) => !ch.is_whitespace(),
@@ -127,7 +127,7 @@ pub fn get_power() -> Result<(u8, bool)> {
     let mut upower = Command::new("upower");
     upower.args(["--battery"]);
     let output_bytes = upower.output().map_err(|_| Error::CommandFailed(Power))?.stdout;
-    let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(Power))?;
+    let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUtf8(Power))?;
     let mut trimmed_lines = output_string.lines().map(str::trim);
 
     // Get the first line that says the state (not sure if several lines might have this if there are several batteries)
@@ -165,7 +165,7 @@ pub fn get_volume() -> Result<(u8, bool)> {
     let mut wpctl = Command::new("wpctl");
     wpctl.args(["get-volume", "@DEFAULT_SINK@"]);
     let output_bytes = wpctl.output().map_err(|_| Error::CommandFailed(Volume))?.stdout;
-    let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(Volume))?;
+    let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUtf8(Volume))?;
     let volume_line = output_string.lines()
         .find(|line| line.trim().split(' ').next() == Some("Volume:"))
         .ok_or(Error::ParsingFailed(Volume))?;
