@@ -49,8 +49,8 @@ uint32_t get_dt(const ClientState *client_state);
 int get_width(const ClientState *client_state);
 // The height of the display
 int get_height(const ClientState *client_state);
-// Drops the reference to the pixel renderer initially passed in
-void discard_pixel_renderer(ClientState *client_state);
+// Destroys the client, setting it completely empty and destroying the necessary components
+void destroy(ClientState *client_state);
 
 // Not implemented in client.c
 void render_pixels(uint32_t* pixels, int width, int height, void *data, const void *pixel_renderer);

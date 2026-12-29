@@ -9,9 +9,9 @@ use state::State;
 use misc_types::{Rectangle, WorkspaceState};
 use client::Pixels;
 
-// This needs to be implemented here so that we can use the State struct (casted from a void *)
-// Sorry for all the unsafe code but I can't be bothered to make a proper safe wrapper
 fn render_pixels(pixels: &mut Pixels, state: &mut State) {
+    use config::colors;
+
     state.display_width = pixels.get_width();
     state.display_height = pixels.get_height();
 
@@ -23,14 +23,24 @@ fn render_pixels(pixels: &mut Pixels, state: &mut State) {
             bottom_right: (state.display_width, state.display_height),
         };
 
-        state.draw_rect(pixels, &display, config::TRANSPARENT);
+        state.draw_rect(pixels, &display, colors::TRANSPARENT);
     }
+}
+
+#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug)]
+enum UserSignal {
+    SIGUSR1,
+    SIGUSR2,
 }
 
 fn main() -> stats::Result<()> {
     use client::{ClientState, SurfaceConfig, Interactivity};
     use stats::{get_workspaces, get_time, get_power, get_volume};
-    use config::{format_time, format_power, format_volume, color_time, color_power, color_volume};
+    use config::{
+        format_time, format_power, format_volume,
+        color_time, color_power, color_volume,
+        display, intervals, workspaces,
+    };
     use time_machine::TimeMachine;
     use std::{
         sync::mpsc::channel,
@@ -45,37 +55,45 @@ fn main() -> stats::Result<()> {
 
     let config = SurfaceConfig {
         width: state.get_desired_width() as u32, height: state.get_desired_height() as u32,
-        title: String::from(config::TITLE),
-        anchor: config::ANCHOR,
-        layer: config::LAYER,
-        margins: config::MARGINS,
+        title: String::from(display::TITLE),
+        anchor: display::ANCHOR,
+        layer: display::LAYER,
+        margins: display::MARGINS,
         interactivity: Interactivity::None, // I can't see a reason this would ever need to be changed
     };
+
     // Initialize the client state based on our config, giving it a reference to
     // state so that we can access it later in the render_pixels function.
     let client_state = ClientState::new(config, &mut state, render_pixels);
 
-    let mut time_machine = TimeMachine::new(config::WORKSPACES_INTERVAL, config::TIME_INTERVAL, config::VOLUME_INTERVAL, config::POWER_INTERVAL);
+    let mut time_machine = TimeMachine::new(intervals::WORKSPACES, intervals::TIME, intervals::VOLUME, intervals::POWER);
 
     // Create a new signal receiver to process the SIGUSR1 signal
-    let mut signals = Signals::new([signal::SIGUSR1]).expect("signal creation should work");
+    let mut signals = Signals::new([signal::SIGUSR1, signal::SIGUSR2]).expect("signal creation should succeed");
     let handle = signals.handle();
     // Open a channel to send when the signal is received
     let (tx, rx) = channel();
     thread::spawn(move || {
         for signal in signals.forever() {
             match signal {
-                // Sending the unit type to represent that SIGUSR1 was received
-                signal::SIGUSR1 => tx.send(()).expect("signal passing should work"),
+                signal::SIGUSR1 => tx.send(UserSignal::SIGUSR1).expect("signal passing should succeed"),
+                signal::SIGUSR2 => tx.send(UserSignal::SIGUSR2).expect("signal passing should succeed"),
                 _ => unreachable!(),
             }
         }
     });
 
     while client_state.display_dispatch() {
-        // If SIGUSR1 was received, toggle visibility
-        if let Ok(()) = rx.try_recv() {
-            state.shown = !state.shown;
+        match rx.try_recv() {
+            Ok(UserSignal::SIGUSR1) => {
+                // If SIGUSR1 was received, toggle visibility
+                state.shown = !state.shown;
+            },
+            Ok(UserSignal::SIGUSR2) => {
+                // If SIGUSR2 was received, quit gracefully
+                break;
+            },
+            Err(_) => {},
         }
 
         if time_machine.tick_workspaces() {
@@ -84,7 +102,7 @@ fn main() -> stats::Result<()> {
                 Err(err) => {
                     eprintln!("ERROR GETTING WORKSPACES: {}", err);
                     let mut workspaces = Vec::new();
-                    workspaces.resize_with(config::NUM_WORKSPACES, || WorkspaceState::Empty);
+                    workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
                     workspaces
                 }
             };

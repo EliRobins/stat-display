@@ -69,11 +69,12 @@ fn get_active_workspace() -> Result<usize> {
 
 /// Gets the active, inactive, and empty workspaces as a Result<Vec<WorkspaceState>>
 pub fn get_workspaces() -> Result<Vec<WorkspaceState>> {
+    use config::workspaces;
     use Location::Workspaces;
 
     let mut workspaces = Vec::new();
     // Initialize the workspaces vec as full of inactive and empty workspaces
-    workspaces.resize_with(config::NUM_WORKSPACES, || WorkspaceState::Empty);
+    workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
 
     // Spawn a new hyprctl command
     let mut hyprctl = Command::new("hyprctl");

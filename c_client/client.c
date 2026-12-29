@@ -61,17 +61,17 @@ struct client_state {
     struct wl_registry *wl_registry;
     struct wl_shm *wl_shm;
     struct wl_compositor *wl_compositor;
-    struct zwlr_layer_surface_v1 *zwlr_layer_surface_v1;
+    struct zwlr_layer_shell_v1 *zwlr_layer_shell_v1;
     // Objects
     struct wl_surface *wl_surface;
-    struct zwlr_layer_shell_v1 *zwlr_layer_shell_v1;
+    struct zwlr_layer_surface_v1 *zwlr_layer_surface_v1;
     // User-accessible state
     void *user_data;
     uint32_t last_frame;
     uint32_t dt;
     int width, height;
     bool closed;
-    // Pixel renderer (this is a FnOnce(*mut u32, ffi::c_int, ffi::c_int, *mut ffi::c_void) in rust)
+    // Pixel renderer (this is a FnOnce(*mut u32, ffi::c_int, ffi::c_int, *mut ffi::c_void) in Rust)
     const void *pixel_renderer;
 };
 
@@ -284,6 +284,11 @@ int get_height(const ClientState *client_state) {
     return client_state->height;
 }
 
-void discard_pixel_renderer(ClientState *client_state) {
+void destroy(ClientState *client_state) {
     client_state->pixel_renderer = NULL;
+    zwlr_layer_surface_v1_destroy(client_state->zwlr_layer_surface_v1);
+    zwlr_layer_shell_v1_destroy(client_state->zwlr_layer_shell_v1);
+    wl_surface_destroy(client_state->wl_surface);
+    wl_compositor_release(client_state->wl_compositor);
+    *client_state = (ClientState) { 0 };
 }

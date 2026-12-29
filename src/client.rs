@@ -3,6 +3,7 @@ use std::{
     ffi, marker,
 };
 
+#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
 pub struct Anchor  {
     pub top: bool,
     pub bottom: bool,
@@ -21,6 +22,7 @@ impl From<Anchor> for u32 {
     }
 }
 
+#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug)]
 pub enum Layer {
     Background,
     Bottom,
@@ -39,6 +41,7 @@ impl From<Layer> for u32 {
     }
 }
 
+#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug)]
 pub enum Interactivity {
     None,
     Exclusive,
@@ -55,6 +58,7 @@ impl From<Interactivity> for u32 {
     }
 }
 
+#[derive(Clone, Hash, PartialEq, Eq, Debug)]
 pub struct SurfaceConfig {
     pub width: u32,
     pub height: u32,
@@ -79,7 +83,7 @@ impl From<SurfaceConfig> for c_wrapper::SurfaceConfig {
     }
 }
 
-#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug)]
+#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
 pub struct Margins {
     pub top: u32,
     pub right: u32,
@@ -297,8 +301,8 @@ impl<T: 'static> ClientState<T> {
 impl<T> Drop for ClientState<T> {
     fn drop(&mut self) {
         unsafe {
-            // Ensures the C code can no longer call the pixel renderer after it is dropped
-            c_wrapper::discard_pixel_renderer(self.ptr);
+            // Destroys the client, setting it completely empty and destroying the necessary components
+            c_wrapper::destroy(self.ptr);
         }
     }
 }
@@ -339,17 +343,17 @@ mod c_wrapper {
         ptr: *mut ffi::c_void,
     }
 
+    impl OpaqueMut {
+        pub fn as_const(&self) -> OpaqueConst {
+            (*self).into()
+        }
+    }
+
     impl From<OpaqueMut> for OpaqueConst {
         fn from(opaque_const: OpaqueMut) -> OpaqueConst {
             OpaqueConst {
                 ptr: opaque_const.ptr as *const ffi::c_void
             }
-        }
-    }
-
-    impl OpaqueMut {
-        pub fn as_const(&self) -> OpaqueConst {
-            (*self).into()
         }
     }
 
@@ -362,7 +366,7 @@ mod c_wrapper {
         pub fn get_dt(client_state: OpaqueConst) -> u32;
         pub fn get_width(client_state: OpaqueConst) -> ffi::c_int;
         pub fn get_height(client_state: OpaqueConst) -> ffi::c_int;
-        pub fn discard_pixel_renderer(client_state: OpaqueMut) -> *mut ffi::c_void;
+        pub fn destroy(client_state: OpaqueMut);
     }
 
     #[unsafe(no_mangle)]

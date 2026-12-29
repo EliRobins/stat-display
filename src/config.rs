@@ -1,74 +1,80 @@
-use crate::{
-    misc_types::Padding,
-    client::{Anchor, Layer, Margins, Color},
-};
-
-pub const TRANSPARENT: Color = Color::new(0, 0, 0, 0); // Used for drawing the display when it's not visible
-
-pub const BACKGROUND_OPACITY: u8 = 232;
-pub const FOREGROUND_OPACITY: u8 = 255;
-
-macro_rules! bg_color {
-    ( $red: expr, $green: expr, $blue: expr ) => {
-        Color::new($red, $green, $blue, BACKGROUND_OPACITY)
-    }
-}
-
-macro_rules! fg_color {
-    ( $red: expr, $green: expr, $blue: expr ) => {
-        Color::new($red, $green, $blue, FOREGROUND_OPACITY)
-    }
-}
+use crate::client::Color;
 
 // Colors
-pub const BACKGROUND_COLOR : Color = bg_color!(45, 53, 59);
-pub const BORDER_COLOR     : Color = bg_color!(52, 63, 68);
+pub mod colors {
+    use crate::client::Color;
 
-pub const WORKSPACE_ACTIVE_COLOR   : Color = fg_color!(127, 187, 179);
-pub const WORKSPACE_INACTIVE_COLOR : Color = fg_color!(58, 81, 93);
-pub const WORKSPACE_EMPTY_COLOR    : Color = fg_color!(61, 72, 77);
+    pub const TRANSPARENT: Color = Color::new(0, 0, 0, 0); // Used for drawing the display when it's not visible
 
-pub const TIME_COLOR        : Color = fg_color!(127, 187, 179);
-pub const VOLUME_COLOR      : Color = fg_color!(214, 153, 182);
-pub const POWER_FULL_COLOR  : Color = fg_color!(131, 192, 146);
-pub const POWER_EMPTY_COLOR : Color = fg_color!(230, 126, 128);
+    pub const BACKGROUND_OPACITY: u8 = 232;
+    pub const FOREGROUND_OPACITY: u8 = 255;
 
-// Layout config
-pub const SIDE_PADDING: Padding = Padding { top: 15, bottom: 15, left: 22, right: 22 };
-pub const ROW_PADDING: usize = 15;
-pub const TEXT_PADDING: usize = 18;
-pub const WORKSPACE_BUBBLE_PADDING: usize = 5;
-pub const WORKSPACE_BUBBLE_WIDTH: usize = 35;
-pub const WORKSPACE_BUBBLE_HEIGHT: usize = 20;
+    pub const BACKGROUND : Color = Color::new(45, 53, 59, BACKGROUND_OPACITY);
+    pub const BORDER     : Color = Color::new(52, 63, 68, BACKGROUND_OPACITY);
+
+    pub const WORKSPACE_ACTIVE   : Color = Color::new(127, 187, 179, FOREGROUND_OPACITY);
+    pub const WORKSPACE_INACTIVE : Color = Color::new(58, 81, 93, FOREGROUND_OPACITY);
+    pub const WORKSPACE_EMPTY    : Color = Color::new(61, 72, 77, FOREGROUND_OPACITY);
+
+    pub const TIME        : Color = Color::new(127, 187, 179, FOREGROUND_OPACITY);
+    pub const VOLUME      : Color = Color::new(214, 153, 182, FOREGROUND_OPACITY);
+    pub const POWER_FULL  : Color = Color::new(131, 192, 146, FOREGROUND_OPACITY);
+    pub const POWER_EMPTY : Color = Color::new(230, 126, 128, FOREGROUND_OPACITY);
+}
+
+// Padding config
+pub mod padding {
+    use crate::misc_types::Padding;
+
+    pub const SIDES: Padding = Padding { top: 15, bottom: 15, left: 22, right: 22 };
+    pub const ROWS: usize = 15;
+    pub const TEXT: usize = 18;
+    pub const WORKSPACE_BUBBLES: usize = 5;
+}
 
 // Border config
-pub const BORDER_RADIUS    : usize = 30; // The radius of the rounding at the display's corners
-pub const BORDER_THICKNESS : usize = 2; // The thickness of the border
+pub mod border {
+    pub const RADIUS: usize = 30; // The radius of the rounding at the display's corners
+    pub const THICKNESS: usize = 2; // The thickness of the border
+    pub const ANTIALIASING_SAMPLES: usize = 4; // This should really be greater than 0
+}
 
 // Workspace bubble config
-pub const NUM_WORKSPACES: usize = 4;
-pub const WORKSPACE_BUBBLE_RADIUS: usize = 10;
-pub const ANTIALIASING_SAMPLES: usize = 4; // This should really be greater than 0
+pub mod workspaces {
+    pub const COUNT: usize = 4;
+    pub const BUBBLE_RADIUS: usize = 10;
+    pub const BUBBLE_WIDTH: usize = 35;
+    pub const BUBBLE_HEIGHT: usize = 20;
+    pub const ANTIALIASING_SAMPLES: usize = 4; // This should really be greater than 0
+}
 
 // Window settings
-pub const TITLE: &str = "Stat Display";
-pub const ANCHOR: Anchor = Anchor { top: true, right: true, left: false, bottom: false };
-pub const LAYER: Layer = Layer::Top; // This should put it above most other things. If there are issues, try Layer::Overlay
-pub const MARGINS: Margins = Margins { top: 10, right: 10, left: 10, bottom: 10 };
+pub mod display {
+    use crate::client::{Anchor, Layer, Margins};
+
+    pub const TITLE: &str = "Stat Display";
+    pub const ANCHOR: Anchor = Anchor { top: true, right: true, left: false, bottom: false };
+    pub const LAYER: Layer = Layer::Top; // This should put it above most other things. If there are issues, try Layer::Overlay
+    pub const MARGINS: Margins = Margins { top: 10, right: 10, left: 10, bottom: 10 };
+}
 
 // Timer intervals
-pub const WORKSPACES_INTERVAL: f64 = 0.05;
-pub const TIME_INTERVAL: f64 = 1.0;
-pub const VOLUME_INTERVAL: f64 = 0.05;
-pub const POWER_INTERVAL: f64 = 3.0;
+pub mod intervals {
+    pub const WORKSPACES: f64 = 0.05;
+    pub const TIME: f64 = 1.0;
+    pub const VOLUME: f64 = 0.05;
+    pub const POWER: f64 = 3.0;
+}
 
-// Font used to display the time, volume, and power
-pub const FONT: &[u8] = include_bytes!("../JetBrainsMonoNerdFont-Bold.ttf");
-pub const FONT_SIZE: u32 = 18;
-pub const LETTER_SPACING: usize = 2;
-pub const SPACE_WIDTH: usize = 5;
+pub mod font {
+    // Font used to display the time, volume, and power
+    pub const FONT: &[u8] = include_bytes!("../JetBrainsMonoNerdFont-Bold.ttf");
+    pub const FONT_SIZE: u32 = 18;
+    pub const LETTER_SPACING: usize = 2;
+    pub const SPACE_WIDTH: usize = 5;
+}
 
-/// Format the time output from the get_time function as a nice-looking string
+/// Formats the time output from the get_time function.
 pub fn format_time(time: (u8, u8)) -> String {
     // Making the hour show 12 correctly instead of 0
     let hour = if !time.0.is_multiple_of(12) { time.0 % 12 } else { 12 };
@@ -85,7 +91,7 @@ pub fn format_time(time: (u8, u8)) -> String {
     format!("{}:{:02} {} {}", hour, minute, am_pm_string, icons[usize::from(hour - 1)])
 }
 
-/// Format the volume output from the get_volume function as a nice-looking string
+/// Formats the volume output from the get_volume function.
 pub fn format_volume((volume, unmuted): (u8, bool)) -> String {
     if unmuted {
         let icon = match volume {
@@ -100,7 +106,7 @@ pub fn format_volume((volume, unmuted): (u8, bool)) -> String {
     }
 }
 
-/// Format the power output from the get_power function as a nice-looking string
+/// Formats the power output from the get_power function.
 pub fn format_power((power, charging): (u8, bool)) -> String {
     let default_icons = vec!["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"];
     let charging_icons = vec!["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"];
@@ -114,17 +120,17 @@ pub fn format_power((power, charging): (u8, bool)) -> String {
     format!("{}% {}", power, icons[index])
 }
 
-/// Outputs the right color for the time text
+/// Outputs the correct color for the time text.
 pub const fn color_time(_: (u8, u8)) -> Color {
-    TIME_COLOR
+    colors::TIME
 }
 
-/// Outputs the right color for the volume text
+/// Outputs the correct color for the volume text.
 pub const fn color_volume((_, _): (u8, bool)) -> Color {
-    VOLUME_COLOR
+    colors::VOLUME
 }
 
-/// Outputs a certain color for the power text based on the power
+/// Outputs a certain color for the power text based on the current power.
 pub const fn color_power((power, _): (u8, bool)) -> Color {
-    Color::lerp(POWER_EMPTY_COLOR, POWER_FULL_COLOR, power as f32 / 100.0)
+    Color::lerp(colors::POWER_EMPTY, colors::POWER_FULL, power as f32 / 100.0)
 }
