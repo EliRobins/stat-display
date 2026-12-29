@@ -33,11 +33,6 @@ fn render_pixels(pixels: &mut Pixels, state: &mut State) {
     }
 }
 
-fn foo(x: i32) -> i32 {
-    let bar = x * x;
-    bar * bar
-}
-
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug)]
 enum UserSignal {
     SIGUSR1,
