@@ -18,7 +18,7 @@ pub enum Anchor  {
 }
 
 impl From<Anchor> for u32 {
-    fn from(anchor: Anchor) -> u32 {
+    fn from(anchor: Anchor) -> Self {
         match anchor {
             Anchor::Top         => 0b0001,
             Anchor::Bottom      => 0b0010,
@@ -42,7 +42,7 @@ pub enum Layer {
 }
 
 impl From<Layer> for u32 {
-    fn from(layer: Layer) -> u32 {
+    fn from(layer: Layer) -> Self {
         match layer {
             Layer::Background => 0,
             Layer::Bottom => 1,
@@ -61,7 +61,7 @@ pub enum Interactivity {
 }
 
 impl From<Interactivity> for u32 {
-    fn from(interactivity: Interactivity) -> u32 {
+    fn from(interactivity: Interactivity) -> Self {
         match interactivity {
             Interactivity::None => 0,
             Interactivity::Exclusive => 1,
@@ -82,8 +82,8 @@ pub struct SurfaceConfig {
 }
 
 impl From<SurfaceConfig> for c_wrapper::SurfaceConfig {
-    fn from(config: SurfaceConfig) -> c_wrapper::SurfaceConfig {
-        c_wrapper::SurfaceConfig {
+    fn from(config: SurfaceConfig) -> Self {
+        Self {
             width: config.width as ffi::c_int,
             height: config.height as ffi::c_int,
             title: config.title.as_ptr().cast::<ffi::c_char>(),
@@ -104,8 +104,8 @@ pub struct Margins {
 }
 
 impl From<Margins> for c_wrapper::Margins {
-    fn from(margins: Margins) -> c_wrapper::Margins {
-        c_wrapper::Margins {
+    fn from(margins: Margins) -> Self {
+        Self {
             top: margins.top as i32,
             right: margins.right as i32,
             bottom: margins.bottom as i32,
@@ -122,7 +122,7 @@ pub struct Pixels<'a> {
 }
 
 impl<'a> Pixels<'a> {
-    pub fn new(buffer: &'a mut [u32], width: usize, height: usize) -> Self {
+    pub const fn new(buffer: &'a mut [u32], width: usize, height: usize) -> Self {
         Self {
             buffer,
             width,
@@ -130,17 +130,17 @@ impl<'a> Pixels<'a> {
         }
     }
     
-    pub fn set(&mut self, x: usize, y: usize, Color(value): Color) {
+    pub const fn set(&mut self, x: usize, y: usize, Color(value): Color) {
         if x < self.width && y < self.height {
             self.buffer[y * self.width + x] = value;
         }
     }
 
-    pub fn width(&self) -> usize {
+    pub const fn width(&self) -> usize {
         self.width
     }
 
-    pub fn height(&self) -> usize {
+    pub const fn height(&self) -> usize {
         self.height
     }
 }
@@ -366,8 +366,8 @@ mod c_wrapper {
     }
 
     impl From<OpaqueMut> for OpaqueConst {
-        fn from(opaque_const: OpaqueMut) -> OpaqueConst {
-            OpaqueConst {
+        fn from(opaque_const: OpaqueMut) -> Self {
+            Self {
                 ptr: opaque_const.ptr.cast_const(),
             }
         }

@@ -83,9 +83,8 @@ pub fn workspaces() -> Result<Vec<WorkspaceState>> {
     let output_bytes = hyprctl.output().map_err(|_| Error::CommandFailed(Workspaces))?.stdout;
     let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUtf8(Workspaces))?;
     // Filter out the lines that are empty or begin with whitespace, since those are the ones that have the information we want
-    let workspaces_lines = output_string.lines().filter(|line| !line.is_empty() && match line.chars().next() {
-        Some(ch) => !ch.is_whitespace(),
-        None => false,
+    let workspaces_lines = output_string.lines().filter(|line| {
+        !line.is_empty() && line.chars().next().is_some_and(|ch| !ch.is_whitespace())
     });
     // Get the second thing on each line (lines are in the format "workspace # (#) ...")
     let workspaces_nums = workspaces_lines.map(|line| line.split(' ').nth(1).ok_or(Error::ParsingFailed(Workspaces)));

@@ -490,7 +490,7 @@ impl State {
         let y_coord: usize = padding::SIDES.top + font::FONT_SIZE as usize + padding::ROWS;
 
         for (index, workspace) in workspaces.iter().enumerate() {
-            let x_coord: f32 = self.display_width as f32 / 2.0 + (index as f32 - workspaces::COUNT as f32 / 2.0) * (workspaces::BUBBLE_WIDTH + padding::WORKSPACE_BUBBLES) as f32;
+            let x_coord: usize = (self.display_width as f32 / 2.0 + (index as f32 - workspaces::COUNT as f32 / 2.0) * (workspaces::BUBBLE_WIDTH + padding::WORKSPACE_BUBBLES) as f32) as usize;
 
             let color = match workspace {
                 WorkspaceState::Active => colors::WORKSPACE_ACTIVE,
@@ -499,8 +499,8 @@ impl State {
             };
 
             let rect = Rectangle {
-                top_left: (x_coord as usize, y_coord),
-                bottom_right: (x_coord as usize + workspaces::BUBBLE_WIDTH, y_coord + workspaces::BUBBLE_HEIGHT),
+                top_left: (x_coord, y_coord),
+                bottom_right: (x_coord + workspaces::BUBBLE_WIDTH, y_coord + workspaces::BUBBLE_HEIGHT),
             };
 
             self.draw_bubble(pixels, &rect, workspaces::BUBBLE_RADIUS, (color, colors::BACKGROUND));
@@ -555,7 +555,7 @@ impl State {
     /// # Returns
     ///
     /// * `usize` - The height in pixels that the display should take up.
-    pub fn desired_height() -> usize {
+    pub const fn desired_height() -> usize {
         use config::{padding, font, workspaces};
 
         let sides = padding::SIDES.top + padding::SIDES.bottom;
