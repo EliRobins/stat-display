@@ -4,21 +4,32 @@ use std::{
 };
 
 #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
-pub struct Anchor  {
-    pub top: bool,
-    pub bottom: bool,
-    pub left: bool,
-    pub right: bool,
+pub enum Anchor  {
+    #[default]
+    None,
+    Top,
+    Bottom,
+    Left,
+    Right,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
 }
 
 impl From<Anchor> for u32 {
     fn from(anchor: Anchor) -> u32 {
-        let mut bitmap = 0;
-        if anchor.top { bitmap |= 0b0001; }
-        if anchor.bottom { bitmap |= 0b0010; }
-        if anchor.left { bitmap |= 0b0100; }
-        if anchor.right { bitmap |= 0b1000; }
-        bitmap
+        match anchor {
+            Anchor::Top         => 0b0001,
+            Anchor::Bottom      => 0b0010,
+            Anchor::Left        => 0b0100,
+            Anchor::Right       => 0b1000,
+            Anchor::TopLeft     => 0b0101,
+            Anchor::TopRight    => 0b1001,
+            Anchor::BottomLeft  => 0b0110,
+            Anchor::BottomRight => 0b1010,
+            Anchor::None        => 0b0000,
+        }
     }
 }
 
@@ -41,8 +52,9 @@ impl From<Layer> for u32 {
     }
 }
 
-#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug)]
+#[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
 pub enum Interactivity {
+    #[default]
     None,
     Exclusive,
     OnDemand,
@@ -74,7 +86,7 @@ impl From<SurfaceConfig> for c_wrapper::SurfaceConfig {
         c_wrapper::SurfaceConfig {
             width: config.width as ffi::c_int,
             height: config.height as ffi::c_int,
-            title: config.title.as_ptr() as *const i8,
+            title: config.title.as_ptr().cast::<ffi::c_char>(),
             anchor: config.anchor.into(),
             layer: config.layer.into(),
             margins: config.margins.into(),
@@ -196,7 +208,7 @@ fn construct_pixel_renderer_box<T: 'static>(render_pixels: impl Fn(&mut Pixels, 
         let mut pixels = Pixels::new(pixels_slice, width as usize, height as usize);
 
         let data_reference = unsafe {
-            (data as *mut T).as_mut().expect("data pointer should be valid")
+            data.cast::<T>().as_mut().expect("data pointer should be valid")
         };
 
         render_pixels(&mut pixels, data_reference);
@@ -209,8 +221,10 @@ fn construct_pixel_renderer_box<T: 'static>(render_pixels: impl Fn(&mut Pixels, 
 impl<T: 'static> ClientState<T> {
     /// Initialize the client state based on a config and a pointer to user data
     pub fn new(config: SurfaceConfig, user_data: &mut T, render_pixels: impl Fn(&mut Pixels, &mut T) + 'static) -> Self {
+        use std::ptr;
+
         let c_config = &config.into() as *const c_wrapper::SurfaceConfig;
-        let c_user_data = user_data as *mut T as *mut ffi::c_void;
+        let c_user_data = ptr::from_mut(user_data).cast::<ffi::c_void>();
 
         let pixel_renderer = Box::new(construct_pixel_renderer_box(render_pixels));
         let raw_pixel_renderer = Box::into_raw(pixel_renderer);
@@ -223,7 +237,7 @@ impl<T: 'static> ClientState<T> {
         Self {
             ptr: client_state,
             _pixel_renderer: unsafe { Box::from_raw(raw_pixel_renderer) },
-            _marker: Default::default(),
+            _marker: marker::PhantomData,
         }
     }
 
@@ -346,15 +360,15 @@ mod c_wrapper {
     }
 
     impl OpaqueMut {
-        pub fn as_const(&self) -> OpaqueConst {
-            (*self).into()
+        pub fn as_const(self) -> OpaqueConst {
+            self.into()
         }
     }
 
     impl From<OpaqueMut> for OpaqueConst {
         fn from(opaque_const: OpaqueMut) -> OpaqueConst {
             OpaqueConst {
-                ptr: opaque_const.ptr as *const ffi::c_void
+                ptr: opaque_const.ptr.cast_const(),
             }
         }
     }
@@ -376,7 +390,7 @@ mod c_wrapper {
     #[unsafe(no_mangle)]
     pub extern "C" fn render_pixels(pixels: *mut u32, width: ffi::c_int, height: ffi::c_int, data: *mut ffi::c_void, c_pixel_renderer: *const ffi::c_void) {
         let pixel_renderer = unsafe {
-            Box::from_raw(c_pixel_renderer as *mut ffi::c_void as *mut PixelRendererBox)
+            Box::from_raw(c_pixel_renderer.cast_mut().cast::<PixelRendererBox>())
         };
 
         pixel_renderer(pixels, width, height, data);

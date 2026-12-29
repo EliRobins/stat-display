@@ -24,7 +24,7 @@ impl fmt::Display for Location {
             Self::Volume => "volume",
         };
 
-        write!(f, "{}", text)
+        write!(f, "{text}")
     }
 }
 
@@ -40,12 +40,12 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl fmt::Display for Error {
         fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
             let text = match self {
-                Self::CommandFailed(location) => format!("command failed at {}", location),
-                Self::InvalidUTF8(location) => format!("invalid utf-8 at {}", location),
-                Self::ParsingFailed(location) => format!("parsing failed at {}", location),
+                Self::CommandFailed(location) => format!("command failed at {location}"),
+                Self::InvalidUTF8(location) => format!("invalid utf-8 at {location}"),
+                Self::ParsingFailed(location) => format!("parsing failed at {location}"),
             };
 
-            write!(f, "{}", text)
+            write!(f, "{text}")
         }
 }
 
@@ -119,7 +119,7 @@ pub fn get_time() -> Result<(u8, u8)> {
     Ok((now.hour(), now.minute()))
 }
 
-/// Returns the power in (percentage, is_charging) form as a Result<(u8, bool)>
+/// Returns the power in (`percentage`, `is_charging`) form as a Result<(u8, bool)>
 pub fn get_power() -> Result<(u8, bool)> {
     use Location::Power;
 
@@ -128,7 +128,7 @@ pub fn get_power() -> Result<(u8, bool)> {
     upower.args(["--battery"]);
     let output_bytes = upower.output().map_err(|_| Error::CommandFailed(Power))?.stdout;
     let output_string = String::from_utf8(output_bytes).map_err(|_| Error::InvalidUTF8(Power))?;
-    let mut trimmed_lines = output_string.lines().map(|line| line.trim());
+    let mut trimmed_lines = output_string.lines().map(str::trim);
 
     // Get the first line that says the state (not sure if several lines might have this if there are several batteries)
     // This is cloned so that we can use it again to find the percentages
@@ -157,7 +157,7 @@ pub fn get_power() -> Result<(u8, bool)> {
     Ok((percentage, is_charging))
 }
 
-/// Returns the volume in (percentage, is_unmuted) form as a Result<(u8, bool)>
+/// Returns the volume in (`percentage`, `is_unmuted`) form as a Result<(u8, bool)>
 pub fn get_volume() -> Result<(u8, bool)> {
     use Location::Volume;
 
@@ -172,7 +172,7 @@ pub fn get_volume() -> Result<(u8, bool)> {
 
     // Skipping the first word, which should be "Volume:" (string in format "Volume: #.## |[MUTED]|")
     let mut trimmed_words = volume_line
-        .split(' ').map(|word| word.trim()).skip(1);
+        .split(' ').map(str::trim).skip(1);
 
     // This should be a float between 0.0 and 1.0
     let volume = trimmed_words

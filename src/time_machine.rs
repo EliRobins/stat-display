@@ -3,10 +3,10 @@ use std::time::Duration;
 
 #[derive(Debug)]
 pub struct TimeMachine {
-    workspaces_timer: Timer,
-    time_timer: Timer,
-    volume_timer: Timer,
-    power_timer: Timer,
+    workspaces: Timer,
+    time: Timer,
+    volume: Timer,
+    power: Timer,
 }
 
 macro_rules! tick {
@@ -26,10 +26,10 @@ impl TimeMachine {
     /// Initializes a time machine with the correct intervals for each timer.
     pub fn new(workspaces_interval: f64, time_interval: f64, volume_interval: f64, power_interval: f64) -> Self {
         Self {
-            workspaces_timer: Timer::new(Some(Duration::from_secs_f64(workspaces_interval))),
-            time_timer: Timer::new(Some(Duration::from_secs_f64(time_interval))),
-            volume_timer: Timer::new(Some(Duration::from_secs_f64(volume_interval))),
-            power_timer: Timer::new(Some(Duration::from_secs_f64(power_interval))),
+            workspaces: Timer::new(Some(Duration::from_secs_f64(workspaces_interval))),
+            time: Timer::new(Some(Duration::from_secs_f64(time_interval))),
+            volume: Timer::new(Some(Duration::from_secs_f64(volume_interval))),
+            power: Timer::new(Some(Duration::from_secs_f64(power_interval))),
         }
     }
 
@@ -37,27 +37,27 @@ impl TimeMachine {
     /// If it receives a tick, it sends a tick in response and returns true.
     /// Otherwise, it does nothing and returns false.
     pub fn tick_workspaces(&mut self) -> bool {
-        tick!(self, workspaces_timer)
+        tick!(self, workspaces)
     }
 
     /// Trys to receive a tick from the time timer.
     /// If it receives a tick, it sends a tick in response and returns true.
     /// Otherwise, it does nothing and returns false.
     pub fn tick_time(&mut self) -> bool {
-        tick!(self, time_timer)
+        tick!(self, time)
     }
 
     /// Trys to receive a tick from the volume timer.
     /// If it receives a tick, it sends a tick in response and returns true.
     /// Otherwise, it does nothing and returns false.
     pub fn tick_volume(&mut self) -> bool {
-        tick!(self, volume_timer)
+        tick!(self, volume)
     }
 
     /// Trys to receive a tick from the power timer.
     /// If it receives a tick, it sends a tick in response and returns true.
     /// Otherwise, it does nothing and returns false.
     pub fn tick_power(&mut self) -> bool {
-        tick!(self, power_timer)
+        tick!(self, power)
     }
 }

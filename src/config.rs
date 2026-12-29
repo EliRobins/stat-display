@@ -53,7 +53,7 @@ pub mod display {
     use crate::client::{Anchor, Layer, Margins};
 
     pub const TITLE: &str = "Stat Display";
-    pub const ANCHOR: Anchor = Anchor { top: true, right: true, left: false, bottom: false };
+    pub const ANCHOR: Anchor = Anchor::TopRight;
     pub const LAYER: Layer = Layer::Top; // This should put it above most other things. If there are issues, try Layer::Overlay
     pub const MARGINS: Margins = Margins { top: 10, right: 10, left: 10, bottom: 10 };
 }
@@ -74,10 +74,10 @@ pub mod font {
     pub const SPACE_WIDTH: usize = 5;
 }
 
-/// Formats the time output from the get_time function.
+/// Formats the time output from the `get_time` function.
 pub fn format_time(time: (u8, u8)) -> String {
     // Making the hour show 12 correctly instead of 0
-    let hour = if !time.0.is_multiple_of(12) { time.0 % 12 } else { 12 };
+    let hour = if time.0.is_multiple_of(12) { 12 } else { time.0 % 12 };
 
     let is_am = time.0 < 12;
     let am_pm_string = if is_am { "AM" } else { "PM" };
@@ -88,10 +88,10 @@ pub fn format_time(time: (u8, u8)) -> String {
     let icons = [ "󱑋", "󱑌", "󱑍", "󱑎", "󱑏", "󱑐", "󱑑", "󱑒", "󱑓", "󱑔", "󱑕", "󱑖" ];
 
     // The :02 makes sure that the minute is padded with a leading 0 if it's less than 10
-    format!("{}:{:02} {} {}", hour, minute, am_pm_string, icons[usize::from(hour - 1)])
+    format!("{hour}:{minute:02} {am_pm_string} {}", icons[usize::from(hour - 1)])
 }
 
-/// Formats the volume output from the get_volume function.
+/// Formats the volume output from the `get_volume` function.
 pub fn format_volume((volume, unmuted): (u8, bool)) -> String {
     if unmuted {
         let icon = match volume {
@@ -100,13 +100,13 @@ pub fn format_volume((volume, unmuted): (u8, bool)) -> String {
             vol if vol <= 67 => "", // 67
             _ => "",
         };
-        format!("{}% {}", volume, icon)
+        format!("{volume}% {icon}")
     } else {
-        format!("{}% ", volume)
+        format!("{volume}% ")
     }
 }
 
-/// Formats the power output from the get_power function.
+/// Formats the power output from the `get_power` function.
 pub fn format_power((power, charging): (u8, bool)) -> String {
     let default_icons = vec!["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"];
     let charging_icons = vec!["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"];
@@ -117,7 +117,7 @@ pub fn format_power((power, charging): (u8, bool)) -> String {
     // Determine the correct list index based on the percentage
     let index = usize::min(power as usize / 10, 10);
 
-    format!("{}% {}", power, icons[index])
+    format!("{power}% {}", icons[index])
 }
 
 /// Outputs the correct color for the time text.

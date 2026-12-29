@@ -25,6 +25,10 @@ const fn square_distance((x1, y1): (f32, f32), (x2, y2): (f32, f32)) -> f32 {
     (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
 }
 
+const fn float_eq(x: f32, y: f32) -> bool {
+    (x - y).abs() < f32::EPSILON
+}
+
 /// Samples in a grid centered at a the first point of length 1 pixel to check the
 /// distance to the second point. Returns a float representing how many of the samples
 /// were within the distance.
@@ -95,7 +99,7 @@ impl State {
             workspaces: match get_workspaces() {
                 Ok(workspaces) => workspaces,
                 Err(err) => {
-                    eprintln!("ERROR GETTING WORKSPACES (initializing): {}", err);
+                    eprintln!("ERROR GETTING WORKSPACES (initializing): {err}");
                     let mut workspaces = Vec::new();
                     workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
                     workspaces
@@ -112,7 +116,7 @@ impl State {
         let time = match get_time() {
             Ok(t) => t,
             Err(err) => {
-                eprintln!("ERROR GETTING TIME (initializing): {}", err);
+                eprintln!("ERROR GETTING TIME (initializing): {err}");
                 (0, 0)
             }
         };
@@ -123,7 +127,7 @@ impl State {
         let power = match get_power() {
             Ok(pow) => pow,
             Err(err) => {
-                eprintln!("ERROR GETTING POWER (initializing): {}", err);
+                eprintln!("ERROR GETTING POWER (initializing): {err}");
                 (0, false)
             },
         };
@@ -134,7 +138,7 @@ impl State {
         let volume = match get_volume() {
             Ok(vol) => vol,
             Err(err) => {
-                eprintln!("ERROR GETTING VOLUME (initializing): {}", err);
+                eprintln!("ERROR GETTING VOLUME (initializing): {err}");
                 (0, false)
             }
         };
@@ -198,7 +202,7 @@ impl State {
                 let y = index / metrics.width;
 
                 // Interpolate the color based on the value of the pixel
-                let t: f32 = value as f32 / 255.0;
+                let t: f32 = f32::from(value) / 255.0;
                 let color = Color::lerp(background_color, text_color, t);
 
                 let pixel_x = current_x + x;
@@ -229,7 +233,7 @@ impl State {
     /// * `pixels` - A mutable reference to the pixel buffer to draw the rectangle onto.
     /// * `rect` - A reference to the rectangle to draw onto the pixel buffer.
     /// * `color` - The color to draw the rectangle in.
-    pub fn draw_rect(&self, pixels: &mut Pixels, rect: &Rectangle, color: Color) {
+    pub fn draw_rect(pixels: &mut Pixels, rect: &Rectangle, color: Color) {
         for y in rect.top_left.1..rect.bottom_right.1 {
             for x in rect.top_left.0..rect.bottom_right.0 {
                 pixels.set(x, y, color);
@@ -299,9 +303,12 @@ impl State {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
                 let t_inner = sample_point((x, y), (rect.top_left.0 + outer_radius.saturating_sub(1), rect.top_left.1 + outer_radius.saturating_sub(1)), radius, border::ANTIALIASING_SAMPLES);
                 let t_outer = sample_point((x, y), (rect.top_left.0 + outer_radius.saturating_sub(1), rect.top_left.1 + outer_radius.saturating_sub(1)), outer_radius, border::ANTIALIASING_SAMPLES);
-                if t_inner == 1.0 && t_outer == 1.0 {
+
+                if float_eq(t_inner, 1.0) && float_eq(t_outer, 1.0) {
                     continue;
-                } else if 0.0 < t_inner && t_inner < 1.0 {
+                }
+
+                if 0.0 < t_inner && t_inner < 1.0 {
                     let color = Color::lerp(border_color, inside_color, t_inner);
                     pixels.set(x, y, color);
                 } else {
@@ -315,9 +322,12 @@ impl State {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
                 let t_inner = sample_point((x, y), (rect.bottom_right.0.saturating_sub(outer_radius), rect.top_left.1 + outer_radius.saturating_sub(1)), radius, border::ANTIALIASING_SAMPLES);
                 let t_outer = sample_point((x, y), (rect.bottom_right.0.saturating_sub(outer_radius), rect.top_left.1 + outer_radius.saturating_sub(1)), outer_radius, border::ANTIALIASING_SAMPLES);
-                if t_inner == 1.0 && t_outer == 1.0 {
+
+                if float_eq(t_inner, 1.0) && float_eq(t_outer, 1.0) {
                     continue;
-                } else if 0.0 < t_inner && t_inner < 1.0 {
+                }
+
+                if 0.0 < t_inner && t_inner < 1.0 {
                     let color = Color::lerp(border_color, inside_color, t_inner);
                     pixels.set(x, y, color);
                 } else {
@@ -331,9 +341,12 @@ impl State {
             for x in rect.top_left.0 .. rect.top_left.0 + outer_radius {
                 let t_inner = sample_point((x, y), (rect.top_left.0 + outer_radius.saturating_sub(1), rect.bottom_right.1.saturating_sub(outer_radius)), radius, border::ANTIALIASING_SAMPLES);
                 let t_outer = sample_point((x, y), (rect.top_left.0 + outer_radius.saturating_sub(1), rect.bottom_right.1.saturating_sub(outer_radius)), outer_radius, border::ANTIALIASING_SAMPLES);
-                if t_inner == 1.0 && t_outer == 1.0 {
+
+                if float_eq(t_inner, 1.0) && float_eq(t_outer, 1.0) {
                     continue;
-                } else if 0.0 < t_inner && t_inner < 1.0 {
+                }
+
+                if 0.0 < t_inner && t_inner < 1.0 {
                     let color = Color::lerp(border_color, inside_color, t_inner);
                     pixels.set(x, y, color);
                 } else {
@@ -347,9 +360,12 @@ impl State {
             for x in rect.bottom_right.0 - outer_radius .. rect.bottom_right.0 {
                 let t_inner = sample_point((x, y), (rect.bottom_right.0.saturating_sub(outer_radius), rect.bottom_right.1.saturating_sub(outer_radius)), radius, border::ANTIALIASING_SAMPLES);
                 let t_outer = sample_point((x, y), (rect.bottom_right.0.saturating_sub(outer_radius), rect.bottom_right.1.saturating_sub(outer_radius)), outer_radius, border::ANTIALIASING_SAMPLES);
-                if t_inner == 1.0 && t_outer == 1.0 {
+
+                if float_eq(t_inner, 1.0) && float_eq(t_outer, 1.0) {
                     continue;
-                } else if 0.0 < t_inner && t_inner < 1.0 {
+                }
+
+                if 0.0 < t_inner && t_inner < 1.0 {
                     let color = Color::lerp(border_color, inside_color, t_inner);
                     pixels.set(x, y, color);
                 } else {
@@ -418,7 +434,7 @@ impl State {
     /// * `outside_color` - The color of the exterior of the bubble.
     fn draw_bubble(&self, pixels: &mut Pixels, rect: &Rectangle, radius: usize, (inside_color, outside_color): (Color, Color)) {
         // Draw the initial rectangle for the bubble
-        self.draw_rect(pixels, rect, inside_color);
+        Self::draw_rect(pixels, rect, inside_color);
         // Round the corners of the bubble
         self.draw_bubble_rounding(pixels, rect, radius, inside_color, outside_color);
     }
@@ -500,7 +516,7 @@ impl State {
         };
 
         // Fill the display
-        self.draw_rect(pixels, &display, colors::BACKGROUND);
+        Self::draw_rect(pixels, &display, colors::BACKGROUND);
         // Draw the initial rectangular border
         self.draw_border(pixels, border::THICKNESS, colors::BORDER);
         // Round the corners of the border
@@ -534,7 +550,7 @@ impl State {
     /// # Returns
     ///
     /// * `usize` - The height in pixels that the display should take up.
-    pub fn get_desired_height(&self) -> usize {
+    pub fn get_desired_height() -> usize {
         use config::{padding, font, workspaces};
 
         let sides = padding::SIDES.top + padding::SIDES.bottom;

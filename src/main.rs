@@ -1,3 +1,8 @@
+#![allow(clippy::cast_possible_truncation)]
+#![allow(clippy::cast_precision_loss)]
+#![allow(clippy::cast_sign_loss)]
+#![allow(clippy::cast_possible_wrap)]
+
 mod client;
 mod config;
 mod stats;
@@ -8,6 +13,7 @@ mod misc_types;
 use state::State;
 use misc_types::{Rectangle, WorkspaceState};
 use client::Pixels;
+use time_machine::TimeMachine;
 
 fn render_pixels(pixels: &mut Pixels, state: &mut State) {
     use config::colors;
@@ -23,7 +29,7 @@ fn render_pixels(pixels: &mut Pixels, state: &mut State) {
             bottom_right: (state.display_width, state.display_height),
         };
 
-        state.draw_rect(pixels, &display, colors::TRANSPARENT);
+        State::draw_rect(pixels, &display, colors::TRANSPARENT);
     }
 }
 
@@ -33,15 +39,69 @@ enum UserSignal {
     SIGUSR2,
 }
 
-fn main() -> stats::Result<()> {
-    use client::{ClientState, SurfaceConfig, Interactivity};
+fn tick_stats(state: &mut State, time_machine: &mut TimeMachine) {
     use stats::{get_workspaces, get_time, get_power, get_volume};
     use config::{
         format_time, format_power, format_volume,
         color_time, color_power, color_volume,
-        display, intervals, workspaces,
+        workspaces,
     };
-    use time_machine::TimeMachine;
+
+    if time_machine.tick_workspaces() {
+        state.workspaces = match get_workspaces() {
+            Ok(workspaces) => workspaces,
+            Err(err) => {
+                eprintln!("ERROR GETTING WORKSPACES: {err}");
+                let mut workspaces = Vec::new();
+                workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
+                workspaces
+            }
+        };
+    }
+
+    if time_machine.tick_time() {
+        let time = match get_time() {
+            Ok(t) => t,
+            Err(err) => {
+                eprintln!("ERROR GETTING TIME: {err}");
+                (0, 0)
+            }
+        };
+        let formatted_time = format_time(time);
+        let time_width = state.get_text_width(&formatted_time);
+        state.time = (formatted_time, color_time(time), time_width);
+    }
+
+    if time_machine.tick_power() {
+        let power = match get_power() {
+            Ok(pow) => pow,
+            Err(err) => {
+                eprintln!("ERROR GETTING POWER: {err}");
+                (0, false)
+            },
+        };
+        let formatted_power = format_power(power);
+        let power_width = state.get_text_width(&formatted_power);
+        state.power = (formatted_power, color_power(power), power_width);
+    }
+
+    if time_machine.tick_volume() {
+        let volume = match get_volume() {
+            Ok(vol) => vol,
+            Err(err) => {
+                eprintln!("ERROR GETTING VOLUME: {err}");
+                (0, false)
+            }
+        };
+        let formatted_volume = format_volume(volume);
+        let volume_width = state.get_text_width(&formatted_volume);
+        state.volume = (formatted_volume, color_volume(volume), volume_width);
+    }
+}
+
+fn main() {
+    use client::{ClientState, SurfaceConfig, Interactivity};
+    use config::{display, intervals};
     use std::{
         sync::mpsc::channel,
         thread,
@@ -54,7 +114,7 @@ fn main() -> stats::Result<()> {
     let mut state = State::new();
 
     let config = SurfaceConfig {
-        width: state.get_desired_width() as u32, height: state.get_desired_height() as u32,
+        width: State::get_desired_width(&state) as u32, height: State::get_desired_height() as u32,
         title: String::from(display::TITLE),
         anchor: display::ANCHOR,
         layer: display::LAYER,
@@ -96,56 +156,7 @@ fn main() -> stats::Result<()> {
             Err(_) => {},
         }
 
-        if time_machine.tick_workspaces() {
-            state.workspaces = match get_workspaces() {
-                Ok(workspaces) => workspaces,
-                Err(err) => {
-                    eprintln!("ERROR GETTING WORKSPACES: {}", err);
-                    let mut workspaces = Vec::new();
-                    workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
-                    workspaces
-                }
-            };
-        }
-
-        if time_machine.tick_time() {
-            let time = match get_time() {
-                Ok(t) => t,
-                Err(err) => {
-                    eprintln!("ERROR GETTING TIME: {}", err);
-                    (0, 0)
-                }
-            };
-            let formatted_time = format_time(time);
-            let time_width = state.get_text_width(&formatted_time);
-            state.time = (formatted_time, color_time(time), time_width);
-        }
-
-        if time_machine.tick_power() {
-            let power = match get_power() {
-                Ok(pow) => pow,
-                Err(err) => {
-                    eprintln!("ERROR GETTING POWER: {}", err);
-                    (0, false)
-                },
-            };
-            let formatted_power = format_power(power);
-            let power_width = state.get_text_width(&formatted_power);
-            state.power = (formatted_power, color_power(power), power_width);
-        }
-
-        if time_machine.tick_volume() {
-            let volume = match get_volume() {
-                Ok(vol) => vol,
-                Err(err) => {
-                    eprintln!("ERROR GETTING VOLUME: {}", err);
-                    (0, false)
-                }
-            };
-            let formatted_volume = format_volume(volume);
-            let volume_width = state.get_text_width(&formatted_volume);
-            state.volume = (formatted_volume, color_volume(volume), volume_width);
-        }
+        tick_stats(&mut state, &mut time_machine);
 
         if let Some(new_widths) = state.new_widths {
             state.time.2 = new_widths.0;
@@ -164,6 +175,4 @@ fn main() -> stats::Result<()> {
 
     // This is probably important, the documentation said to do it
     handle.close();
-
-    Ok(())
 }
