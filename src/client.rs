@@ -193,7 +193,7 @@ impl Color {
 
 pub struct ClientState<T> {
     ptr: c_wrapper::OpaqueMut,
-    _pixel_renderer: Box<c_wrapper::PixelRendererBox>,
+    pixel_renderer: Box<c_wrapper::PixelRendererBox>,
     _marker: marker::PhantomData<T>
 }
 
@@ -236,7 +236,7 @@ impl<T: 'static> ClientState<T> {
 
         Self {
             ptr: client_state,
-            _pixel_renderer: unsafe { Box::from_raw(raw_pixel_renderer) },
+            pixel_renderer: unsafe { Box::from_raw(raw_pixel_renderer) },
             _marker: marker::PhantomData,
         }
     }
@@ -320,6 +320,9 @@ impl<T> Drop for ClientState<T> {
             // Destroys the client, setting it completely empty and destroying the necessary components
             c_wrapper::destroy(self.ptr);
         }
+
+        // Make sure the pixel renderer is dropped
+        let _ = self.pixel_renderer;
     }
 }
 
