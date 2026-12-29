@@ -181,14 +181,14 @@ impl Color {
 
 pub struct ClientState<T> {
     ptr: c_wrapper::OpaqueMut,
-    _pixel_renderer: Box<Box<dyn Fn(*mut u32, ffi::c_int, ffi::c_int, *mut ffi::c_void)>>,
+    _pixel_renderer: Box<c_wrapper::PixelRendererBox>,
     _marker: marker::PhantomData<T>
 }
 
-fn construct_pixel_renderer<T>(render_pixels: impl Fn(&mut Pixels, &mut T)) -> impl Fn(*mut u32, ffi::c_int, ffi::c_int, *mut ffi::c_void) {
+fn construct_pixel_renderer_box<T: 'static>(render_pixels: impl Fn(&mut Pixels, &mut T) + 'static) -> c_wrapper::PixelRendererBox {
     use std::slice;
 
-    move |pixels: *mut u32, width: ffi::c_int, height: ffi::c_int, data: *mut ffi::c_void| {
+    let pixel_renderer_box = move |pixels: *mut u32, width: ffi::c_int, height: ffi::c_int, data: *mut ffi::c_void| {
         let pixels_slice = unsafe {
             slice::from_raw_parts_mut(pixels, (width * height) as usize)
         };
@@ -200,7 +200,9 @@ fn construct_pixel_renderer<T>(render_pixels: impl Fn(&mut Pixels, &mut T)) -> i
         };
 
         render_pixels(&mut pixels, data_reference);
-    }
+    };
+
+    Box::new(pixel_renderer_box)
 }
 
 #[allow(dead_code)]
@@ -210,7 +212,7 @@ impl<T: 'static> ClientState<T> {
         let c_config = &config.into() as *const c_wrapper::SurfaceConfig;
         let c_user_data = user_data as *mut T as *mut ffi::c_void;
 
-        let pixel_renderer = Box::new(Box::new(construct_pixel_renderer(render_pixels)) as Box<_>);
+        let pixel_renderer = Box::new(construct_pixel_renderer_box(render_pixels));
         let raw_pixel_renderer = Box::into_raw(pixel_renderer);
         let c_pixel_renderer = raw_pixel_renderer as *const ffi::c_void;
 
@@ -369,10 +371,12 @@ mod c_wrapper {
         pub fn destroy(client_state: OpaqueMut);
     }
 
+    pub type PixelRendererBox = Box<dyn Fn(*mut u32, ffi::c_int, ffi::c_int, *mut ffi::c_void)+ 'static>;
+
     #[unsafe(no_mangle)]
     pub extern "C" fn render_pixels(pixels: *mut u32, width: ffi::c_int, height: ffi::c_int, data: *mut ffi::c_void, c_pixel_renderer: *const ffi::c_void) {
         let pixel_renderer = unsafe {
-            Box::from_raw(c_pixel_renderer as *mut ffi::c_void as *mut Box<dyn Fn(*mut u32, ffi::c_int, ffi::c_int, *mut ffi::c_void)>)
+            Box::from_raw(c_pixel_renderer as *mut ffi::c_void as *mut PixelRendererBox)
         };
 
         pixel_renderer(pixels, width, height, data);
