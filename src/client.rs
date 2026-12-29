@@ -136,11 +136,11 @@ impl<'a> Pixels<'a> {
         }
     }
 
-    pub fn get_width(&self) -> usize {
+    pub fn width(&self) -> usize {
         self.width
     }
 
-    pub fn get_height(&self) -> usize {
+    pub fn height(&self) -> usize {
         self.height
     }
 }
@@ -274,7 +274,7 @@ impl<T: 'static> ClientState<T> {
     /// # Returns
     ///
     /// `u32` - The time at which the last frame occured.
-    pub fn get_last_frame_time(&self) -> u32 {
+    pub fn last_frame_time(&self) -> u32 {
         unsafe {
             c_wrapper::get_last_frame_time(self.ptr.as_const())
         }
@@ -284,7 +284,7 @@ impl<T: 'static> ClientState<T> {
     /// # Returns
     ///
     /// `Duration` - A duration representing how long the last frame took.
-    pub fn get_dt(&self) -> Duration {
+    pub fn dt(&self) -> Duration {
         let frame_time = unsafe {
             c_wrapper::get_dt(self.ptr.as_const())
         };
@@ -295,7 +295,7 @@ impl<T: 'static> ClientState<T> {
     /// # Returns
     ///
     /// `u32` - The width in pixels of the display
-    pub fn get_width(&self) -> u32 {
+    pub fn width(&self) -> u32 {
         let width = unsafe {
             c_wrapper::get_width(self.ptr.as_const())
         };
@@ -306,7 +306,7 @@ impl<T: 'static> ClientState<T> {
     /// # Returns
     ///
     /// `u32` - The height in pixels of the display
-    pub fn get_height(&self) -> u32 {
+    pub fn height(&self) -> u32 {
         let height = unsafe {
             c_wrapper::get_height(self.ptr.as_const())
         };

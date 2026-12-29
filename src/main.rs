@@ -18,8 +18,8 @@ use time_machine::TimeMachine;
 fn render_pixels(pixels: &mut Pixels, state: &mut State) {
     use config::colors;
 
-    state.display_width = pixels.get_width();
-    state.display_height = pixels.get_height();
+    state.display_width = pixels.width();
+    state.display_height = pixels.height();
 
     if state.shown {
         state.new_widths = Some(state.draw_display(pixels));
@@ -40,15 +40,10 @@ enum UserSignal {
 }
 
 fn tick_stats(state: &mut State, time_machine: &mut TimeMachine) {
-    use stats::{get_workspaces, get_time, get_power, get_volume};
-    use config::{
-        format_time, format_power, format_volume,
-        color_time, color_power, color_volume,
-        workspaces,
-    };
+    use config::workspaces;
 
     if time_machine.tick_workspaces() {
-        state.workspaces = match get_workspaces() {
+        state.workspaces = match stats::workspaces() {
             Ok(workspaces) => workspaces,
             Err(err) => {
                 eprintln!("ERROR GETTING WORKSPACES: {err}");
@@ -60,42 +55,42 @@ fn tick_stats(state: &mut State, time_machine: &mut TimeMachine) {
     }
 
     if time_machine.tick_time() {
-        let time = match get_time() {
+        let time = match stats::time() {
             Ok(t) => t,
             Err(err) => {
                 eprintln!("ERROR GETTING TIME: {err}");
                 (0, 0)
             }
         };
-        let formatted_time = format_time(time);
-        let time_width = state.get_text_width(&formatted_time);
-        state.time = (formatted_time, color_time(time), time_width);
+        let formatted_time = config::format_time(time);
+        let time_width = state.text_width(&formatted_time);
+        state.time = (formatted_time, config::color_time(time), time_width);
     }
 
     if time_machine.tick_power() {
-        let power = match get_power() {
+        let power = match stats::power() {
             Ok(pow) => pow,
             Err(err) => {
                 eprintln!("ERROR GETTING POWER: {err}");
                 (0, false)
             },
         };
-        let formatted_power = format_power(power);
-        let power_width = state.get_text_width(&formatted_power);
-        state.power = (formatted_power, color_power(power), power_width);
+        let formatted_power = config::format_power(power);
+        let power_width = state.text_width(&formatted_power);
+        state.power = (formatted_power, config::color_power(power), power_width);
     }
 
     if time_machine.tick_volume() {
-        let volume = match get_volume() {
+        let volume = match stats::volume() {
             Ok(vol) => vol,
             Err(err) => {
                 eprintln!("ERROR GETTING VOLUME: {err}");
                 (0, false)
             }
         };
-        let formatted_volume = format_volume(volume);
-        let volume_width = state.get_text_width(&formatted_volume);
-        state.volume = (formatted_volume, color_volume(volume), volume_width);
+        let formatted_volume = config::format_volume(volume);
+        let volume_width = state.text_width(&formatted_volume);
+        state.volume = (formatted_volume, config::color_volume(volume), volume_width);
     }
 }
 
@@ -114,7 +109,7 @@ fn main() {
     let mut state = State::new();
 
     let config = SurfaceConfig {
-        width: State::get_desired_width(&state) as u32, height: State::get_desired_height() as u32,
+        width: State::desired_width(&state) as u32, height: State::desired_height() as u32,
         title: String::from(display::TITLE),
         anchor: display::ANCHOR,
         layer: display::LAYER,
@@ -163,7 +158,7 @@ fn main() {
             state.power.2 = new_widths.1;
             state.volume.2 = new_widths.2;
 
-            let desired_width = state.get_desired_width();
+            let desired_width = state.desired_width();
 
             // We don't need to change the height since it doesn't
             // depend on anything that changes while running it

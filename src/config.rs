@@ -74,7 +74,7 @@ pub mod font {
     pub const SPACE_WIDTH: usize = 5;
 }
 
-/// Formats the time output from the `get_time` function.
+/// Formats the time output from the `time` function.
 pub fn format_time(time: (u8, u8)) -> String {
     // Making the hour show 12 correctly instead of 0
     let hour = if time.0.is_multiple_of(12) { 12 } else { time.0 % 12 };
@@ -91,7 +91,7 @@ pub fn format_time(time: (u8, u8)) -> String {
     format!("{hour}:{minute:02} {am_pm_string} {}", icons[usize::from(hour - 1)])
 }
 
-/// Formats the volume output from the `get_volume` function.
+/// Formats the volume output from the `volume` function.
 pub fn format_volume((volume, unmuted): (u8, bool)) -> String {
     if unmuted {
         let icon = match volume {
@@ -106,7 +106,7 @@ pub fn format_volume((volume, unmuted): (u8, bool)) -> String {
     }
 }
 
-/// Formats the power output from the `get_power` function.
+/// Formats the power output from the `power` function.
 pub fn format_power((power, charging): (u8, bool)) -> String {
     let default_icons = vec!["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"];
     let charging_icons = vec!["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"];

@@ -12,7 +12,7 @@ pub struct TimeMachine {
 macro_rules! tick {
     ( $self:ident, $timer:ident ) => {
         {
-            if $self.$timer.try_get_tick() {
+            if $self.$timer.try_recv_tick() {
                 $self.$timer.send_tick();
                 true
             } else {

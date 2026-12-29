@@ -78,11 +78,9 @@ impl State {
     /// * For the `volume` field, the default failure value is `(0, false)`, which
     ///   corresponds to a muted speaker at 0% volume
     pub fn new() -> Self {
-        use crate::stats::{get_workspaces, get_time, get_power, get_volume};
-        use crate::config::{
-            format_time, format_power, format_volume,
-            color_time, color_power, color_volume,
-            workspaces, font,
+        use crate::{
+            config::{workspaces, font},
+            stats,
         };
 
         let mut state = Self {
@@ -96,7 +94,7 @@ impl State {
                 Font::from_bytes(font::FONT, settings).expect("font file should parse correctly")
             },
             // Initially fill the workspaces with WorkspaceState::Empty
-            workspaces: match get_workspaces() {
+            workspaces: match stats::workspaces() {
                 Ok(workspaces) => workspaces,
                 Err(err) => {
                     eprintln!("ERROR GETTING WORKSPACES (initializing): {err}");
@@ -113,40 +111,47 @@ impl State {
             new_widths: None,
         };
 
-        let time = match get_time() {
+        state.set_stats();
+
+        state
+    }
+
+    /// Sets the stats of a `State` based on command outputs.
+    pub fn set_stats(&mut self) {
+        use crate::stats;
+
+        let time = match stats::time() {
             Ok(t) => t,
             Err(err) => {
                 eprintln!("ERROR GETTING TIME (initializing): {err}");
                 (0, 0)
             }
         };
-        let formatted_time = format_time(time);
-        let time_width = state.get_text_width(&formatted_time);
-        state.time = (formatted_time, color_time(time), time_width);
+        let formatted_time = config::format_time(time);
+        let time_width = self.text_width(&formatted_time);
+        self.time = (formatted_time, config::color_time(time), time_width);
 
-        let power = match get_power() {
+        let power = match stats::power() {
             Ok(pow) => pow,
             Err(err) => {
                 eprintln!("ERROR GETTING POWER (initializing): {err}");
                 (0, false)
             },
         };
-        let formatted_power = format_power(power);
-        let power_width = state.get_text_width(&formatted_power);
-        state.power = (formatted_power, color_power(power), power_width);
+        let formatted_power = config::format_power(power);
+        let power_width = self.text_width(&formatted_power);
+        self.power = (formatted_power, config::color_power(power), power_width);
 
-        let volume = match get_volume() {
+        let volume = match stats::volume() {
             Ok(vol) => vol,
             Err(err) => {
                 eprintln!("ERROR GETTING VOLUME (initializing): {err}");
                 (0, false)
             }
         };
-        let formatted_volume = format_volume(volume);
-        let volume_width = state.get_text_width(&formatted_volume);
-        state.volume = (formatted_volume, color_volume(volume), volume_width);
-
-        state
+        let formatted_volume = config::format_volume(volume);
+        let volume_width = self.text_width(&formatted_volume);
+        self.volume = (formatted_volume, config::color_volume(volume), volume_width);
     }
 
     /// Returns the width that a string of text would be displayed as in pixels, based on
@@ -158,7 +163,7 @@ impl State {
     /// # Returns
     ///
     /// * `usize` - The width in pixels of the text.
-    pub fn get_text_width(&self, text: &str) -> usize {
+    pub fn text_width(&self, text: &str) -> usize {
         use config::font;
 
         let mut current_x: usize = 0;
@@ -532,7 +537,7 @@ impl State {
     /// # Returns
     ///
     /// * `usize` - The width in pixels that the display should take up.
-    pub fn get_desired_width(&self) -> usize {
+    pub fn desired_width(&self) -> usize {
         use config::{padding, workspaces};
 
         let sides = padding::SIDES.left + padding::SIDES.right;
@@ -550,7 +555,7 @@ impl State {
     /// # Returns
     ///
     /// * `usize` - The height in pixels that the display should take up.
-    pub fn get_desired_height() -> usize {
+    pub fn desired_height() -> usize {
         use config::{padding, font, workspaces};
 
         let sides = padding::SIDES.top + padding::SIDES.bottom;

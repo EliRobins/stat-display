@@ -52,7 +52,7 @@ impl fmt::Display for Error {
 impl error::Error for Error {}
 
 /// Get the workspace the currently active. This is one-indexed
-fn get_active_workspace() -> Result<usize> {
+fn active_workspace() -> Result<usize> {
     use Location::ActiveWorkspace;
 
     // Spawn a new hyprctl command
@@ -68,7 +68,7 @@ fn get_active_workspace() -> Result<usize> {
 }
 
 /// Gets the active, inactive, and empty workspaces as a Result<Vec<WorkspaceState>>
-pub fn get_workspaces() -> Result<Vec<WorkspaceState>> {
+pub fn workspaces() -> Result<Vec<WorkspaceState>> {
     use config::workspaces;
     use Location::Workspaces;
 
@@ -102,7 +102,7 @@ pub fn get_workspaces() -> Result<Vec<WorkspaceState>> {
     }
 
     // Again, since this is one-indexed, we must subtract 1 (carefully)
-    let active_workspace_index = get_active_workspace()?.saturating_sub(1);
+    let active_workspace_index = active_workspace()?.saturating_sub(1);
     if active_workspace_index < workspaces.len() {
         workspaces[active_workspace_index] = WorkspaceState::Active;
     }
@@ -111,7 +111,7 @@ pub fn get_workspaces() -> Result<Vec<WorkspaceState>> {
 }
 
 /// Returns the local time in (hour, minute) form as a Result<(u8, u8)>
-pub fn get_time() -> Result<(u8, u8)> {
+pub fn time() -> Result<(u8, u8)> {
     use Location::Time;
 
     // Get the local time
@@ -120,7 +120,7 @@ pub fn get_time() -> Result<(u8, u8)> {
 }
 
 /// Returns the power in (`percentage`, `is_charging`) form as a Result<(u8, bool)>
-pub fn get_power() -> Result<(u8, bool)> {
+pub fn power() -> Result<(u8, bool)> {
     use Location::Power;
 
     // Spawn a new upower command
@@ -158,7 +158,7 @@ pub fn get_power() -> Result<(u8, bool)> {
 }
 
 /// Returns the volume in (`percentage`, `is_unmuted`) form as a Result<(u8, bool)>
-pub fn get_volume() -> Result<(u8, bool)> {
+pub fn volume() -> Result<(u8, bool)> {
     use Location::Volume;
 
     // Spawn a new wpctl command
