@@ -118,7 +118,20 @@ impl State {
 
     /// Sets the stats of a `State` based on command outputs.
     pub fn set_stats(&mut self) {
-        use crate::stats;
+        use crate::{
+            config::workspaces,
+            stats,
+        };
+
+        self.workspaces = match stats::workspaces() {
+            Ok(workspaces) => workspaces,
+            Err(err) => {
+                eprintln!("ERROR GETTING WORKSPACES: {err}");
+                let mut workspaces = Vec::new();
+                workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
+                workspaces
+            }
+        };
 
         let time = match stats::time() {
             Ok(t) => t,
