@@ -183,11 +183,11 @@ dependencies = [
 name = "stat_display"
 version = "0.1.0"
 dependencies = [
- "cc",
  "fontdue",
  "signal-hook",
  "time",
  "timer",
+ "wayland_client",
 ]
 
 [[package]]
@@ -241,6 +241,14 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "wayland_client"
+version = "0.1.0"
+source = "git+https://github.com/EliRobins/rust-wayland-client-lib#0efed5c61abd61b033bd6fa511daaf8d2f2b41ff"
+dependencies = [
+ "cc",
+]
 
 [[package]]
 name = "windows-link"
