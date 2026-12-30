@@ -1,8 +1,8 @@
-use crate::client::Color;
+use wayland_client::Color;
 
 // Colors
 pub mod colors {
-    use crate::client::Color;
+    use wayland_client::Color;
 
     pub const TRANSPARENT: Color = Color::new(0, 0, 0, 0); // Used for drawing the display when it's not visible
 
@@ -50,7 +50,7 @@ pub mod workspaces {
 
 // Window settings
 pub mod display {
-    use crate::client::{Anchor, Layer, Margins};
+    use wayland_client::{Anchor, Layer, Margins};
 
     pub const TITLE: &str = "Stat Display";
     pub const ANCHOR: Anchor = Anchor::TopRight;

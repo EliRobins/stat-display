@@ -3,7 +3,6 @@
 #![allow(clippy::cast_sign_loss)]
 #![allow(clippy::cast_possible_wrap)]
 
-mod client;
 mod config;
 mod stats;
 mod time_machine;
@@ -12,7 +11,7 @@ mod misc_types;
 
 use state::State;
 use misc_types::{Rectangle, WorkspaceState};
-use client::Pixels;
+use wayland_client::Pixels;
 use time_machine::TimeMachine;
 
 fn render_pixels(pixels: &mut Pixels, state: &mut State) {
@@ -95,7 +94,7 @@ fn tick_stats(state: &mut State, time_machine: &mut TimeMachine) {
 }
 
 fn main() {
-    use client::{ClientState, SurfaceConfig, Interactivity};
+    use wayland_client::{ClientState, SurfaceConfig, Interactivity};
     use config::{display, intervals};
     use std::{
         sync::mpsc::channel,

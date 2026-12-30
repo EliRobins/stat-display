@@ -1,8 +1,8 @@
 use crate::{
-    client::{Color, Pixels},
     misc_types::{WorkspaceState, Rectangle},
     config,
 };
+use wayland_client::{Color, Pixels};
 use fontdue::{Font, FontSettings};
 
 /// Represents the state of the display.
