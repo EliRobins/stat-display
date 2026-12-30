@@ -50,7 +50,7 @@ pub mod workspaces {
 
 // Window settings
 pub mod display {
-    use wayland_client::{Anchor, Layer, Margins};
+    use wayland_client::layer_surface::{Anchor, Layer, Margins};
 
     pub const TITLE: &str = "Stat Display";
     pub const ANCHOR: Anchor = Anchor::TopRight;

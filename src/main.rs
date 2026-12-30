@@ -94,7 +94,10 @@ fn tick_stats(state: &mut State, time_machine: &mut TimeMachine) {
 }
 
 fn main() {
-    use wayland_client::{ClientState, SurfaceConfig, Interactivity};
+    use wayland_client::{
+        ClientState, SurfaceConfig, RoleConfig,
+        layer_surface::{Interactivity, ExclusiveZone},
+    };
     use config::{display, intervals};
     use std::{
         sync::mpsc::channel,
@@ -110,15 +113,18 @@ fn main() {
     let config = SurfaceConfig {
         width: State::desired_width(&state) as u32, height: State::desired_height() as u32,
         title: String::from(display::TITLE),
-        anchor: display::ANCHOR,
-        layer: display::LAYER,
-        margins: display::MARGINS,
-        interactivity: Interactivity::None, // I can't see a reason this would ever need to be changed
+        role_config: RoleConfig::LayerSurface {
+            anchor: display::ANCHOR,
+            layer: display::LAYER,
+            margins: display::MARGINS,
+            interactivity: Interactivity::None, // I can't see a reason this would ever need to be changed
+            exclusive_zone: ExclusiveZone::NoMove, // Or tihs
+        },
     };
 
     // Initialize the client state based on our config, giving it a reference to
     // state so that we can access it later in the render_pixels function.
-    let client_state = ClientState::new(&mut state, config, render_pixels);
+    let client_state = ClientState::new(&mut state, &config, render_pixels);
 
     let mut time_machine = TimeMachine::new(intervals::WORKSPACES, intervals::TIME, intervals::VOLUME, intervals::POWER);
 
