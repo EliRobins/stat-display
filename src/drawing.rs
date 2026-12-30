@@ -1,3 +1,6 @@
+// TODO: update documentation to reflect the move to this file
+// like change the #arguments to include state
+
 use crate::{
     state::State,
     misc_types::{Rectangle, WorkspaceState},

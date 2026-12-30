@@ -88,7 +88,7 @@ fn main() {
 
     // Initialize the client state based on our config, giving it a reference to
     // state so that we can access it later in the render_pixels function.
-    let client_state = ClientState::new(&mut state, &config, render_pixels);
+    let mut client_state = ClientState::new(&mut state, &config, render_pixels);
 
     let mut time_machine = TimeMachine::new(intervals::WORKSPACES, intervals::TIME, intervals::VOLUME, intervals::POWER);
 
@@ -114,6 +114,7 @@ fn main() {
 
         match rx.try_recv() {
             Ok(UserSignal::SIGUSR1) => {
+                client_state.set_changed();
                 // If SIGUSR1 was received, toggle visibility
                 state.shown = !state.shown;
             },
@@ -127,6 +128,8 @@ fn main() {
         tick_stats(&mut state, &mut time_machine);
 
         if let Some(new_widths) = state.new_widths {
+            client_state.set_changed();
+
             state.time.2 = new_widths.0;
             state.power.2 = new_widths.1;
             state.volume.2 = new_widths.2;
