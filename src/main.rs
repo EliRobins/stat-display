@@ -39,57 +39,20 @@ enum UserSignal {
 }
 
 fn tick_stats(state: &mut State, time_machine: &mut TimeMachine) {
-    use config::workspaces;
-
     if time_machine.tick_workspaces() {
-        state.workspaces = match stats::workspaces() {
-            Ok(workspaces) => workspaces,
-            Err(err) => {
-                eprintln!("ERROR GETTING WORKSPACES: {err}");
-                let mut workspaces = Vec::new();
-                workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
-                workspaces
-            }
-        };
+        state.set_workspaces();
     }
 
     if time_machine.tick_time() {
-        let time = match stats::time() {
-            Ok(t) => t,
-            Err(err) => {
-                eprintln!("ERROR GETTING TIME: {err}");
-                (0, 0)
-            }
-        };
-        let formatted_time = config::format_time(time);
-        let time_width = state.text_width(&formatted_time);
-        state.time = (formatted_time, config::color_time(time), time_width);
+        state.set_time();
     }
 
     if time_machine.tick_power() {
-        let power = match stats::power() {
-            Ok(pow) => pow,
-            Err(err) => {
-                eprintln!("ERROR GETTING POWER: {err}");
-                (0, false)
-            },
-        };
-        let formatted_power = config::format_power(power);
-        let power_width = state.text_width(&formatted_power);
-        state.power = (formatted_power, config::color_power(power), power_width);
+        state.set_power();
     }
 
     if time_machine.tick_volume() {
-        let volume = match stats::volume() {
-            Ok(vol) => vol,
-            Err(err) => {
-                eprintln!("ERROR GETTING VOLUME: {err}");
-                (0, false)
-            }
-        };
-        let formatted_volume = config::format_volume(volume);
-        let volume_width = state.text_width(&formatted_volume);
-        state.volume = (formatted_volume, config::color_volume(volume), volume_width);
+        state.set_volume();
     }
 }
 
@@ -144,6 +107,10 @@ fn main() {
     });
 
     while client_state.display_dispatch() {
+        if client_state.should_close() {
+            break;
+        }
+
         match rx.try_recv() {
             Ok(UserSignal::SIGUSR1) => {
                 // If SIGUSR1 was received, toggle visibility

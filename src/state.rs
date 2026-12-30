@@ -118,6 +118,14 @@ impl State {
 
     /// Sets the stats of a `State` based on command outputs.
     pub fn set_stats(&mut self) {
+        self.set_workspaces();
+        self.set_time();
+        self.set_power();
+        self.set_volume();
+    }
+
+    /// Sets the `workspaces` field of a `State`
+    pub fn set_workspaces(&mut self) {
         use crate::{
             config::workspaces,
             stats,
@@ -132,6 +140,11 @@ impl State {
                 workspaces
             }
         };
+    }
+
+    /// Sets the `time` field of a `State`
+    pub fn set_time(&mut self) {
+        use crate::stats;
 
         let time = match stats::time() {
             Ok(t) => t,
@@ -144,6 +157,12 @@ impl State {
         let time_width = self.text_width(&formatted_time);
         self.time = (formatted_time, config::color_time(time), time_width);
 
+    }
+
+    /// Sets the `power` field of a `State`
+    pub fn set_power(&mut self) {
+        use crate::stats;
+
         let power = match stats::power() {
             Ok(pow) => pow,
             Err(err) => {
@@ -154,6 +173,11 @@ impl State {
         let formatted_power = config::format_power(power);
         let power_width = self.text_width(&formatted_power);
         self.power = (formatted_power, config::color_power(power), power_width);
+    }
+
+    /// Sets the `volume` field of a `State`
+    pub fn set_volume(&mut self) {
+        use crate::stats;
 
         let volume = match stats::volume() {
             Ok(vol) => vol,
