@@ -8,11 +8,12 @@ mod stats;
 mod time_machine;
 mod state;
 mod misc_types;
+mod drawing;
 
 use state::State;
 use misc_types::{Rectangle, WorkspaceState};
-use wayland_client::Pixels;
 use time_machine::TimeMachine;
+use wayland_client::Pixels;
 
 fn render_pixels(pixels: &mut Pixels, state: &mut State) {
     use config::colors;
@@ -21,14 +22,14 @@ fn render_pixels(pixels: &mut Pixels, state: &mut State) {
     state.display_height = pixels.height();
 
     if state.shown {
-        state.new_widths = Some(state.draw_display(pixels));
+        state.new_widths = Some(drawing::draw_display(state, pixels));
     } else {
         let display = Rectangle {
             top_left: (0, 0),
             bottom_right: (state.display_width, state.display_height),
         };
 
-        State::draw_rect(pixels, &display, colors::TRANSPARENT);
+        drawing::draw_rect(pixels, &display, colors::TRANSPARENT);
     }
 }
 
