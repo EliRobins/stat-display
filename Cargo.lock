@@ -245,7 +245,6 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "wayland_client"
 version = "0.1.0"
-source = "git+https://github.com/EliRobins/rust-wayland-client-lib#c908b2681080a514a33176dafcca076204e745ba"
 dependencies = [
  "cc",
 ]
