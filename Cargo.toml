@@ -8,6 +8,4 @@ fontdue = "0.9.5"
 signal-hook = "0.4.6"
 time = { version = "0.3.55", features = [ "local-offset" ] }
 timer = { git = "https://github.com/EliRobins/rust-timer-lib" }
-# TODO: uncomment this when its more convenient
-# wayland_client = { git = "https://github.com/EliRobins/rust-wayland-client-lib" }
-wayland_client = { path = "/home/eli/coding/rust/projects/libs/wayland_client" }
+wayland_client = { git = "https://github.com/EliRobins/rust-wayland-client-lib" }
