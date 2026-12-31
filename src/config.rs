@@ -52,7 +52,6 @@ pub mod workspaces {
 pub mod display {
     use wayland_client::layer_surface::{Anchor, Layer, Margins};
 
-    pub const TITLE: &str = "Stat Display";
     pub const ANCHOR: Anchor = Anchor::TopRight;
     pub const LAYER: Layer = Layer::Top; // This should put it above most other things. If there are issues, try Layer::Overlay
     pub const MARGINS: Margins = Margins { top: 10, right: 10, left: 10, bottom: 10 };

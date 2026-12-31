@@ -192,9 +192,9 @@ dependencies = [
 
 [[package]]
 name = "syn"
-version = "3.0.12"
+version = "3.0.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b72eeaa69e2cd64084ba427a92c2838858189ee7942021345e2e5cedf20f3ae5"
+checksum = "eb102dd243519ded5f695c9d8e4dcf10756668fc35e65f6ed224d41b6f616c01"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -245,7 +245,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "wayland_client"
 version = "0.1.0"
-source = "git+https://github.com/EliRobins/rust-wayland-client-lib#3edbf02ead789429bc2668254546097ca05c4c6f"
+source = "git+https://github.com/EliRobins/rust-wayland-client-lib#c908b2681080a514a33176dafcca076204e745ba"
 dependencies = [
  "cc",
 ]

@@ -80,7 +80,6 @@ fn main() {
 
     let config = SurfaceConfig {
         width: State::desired_width(&state) as u32, height: State::desired_height() as u32,
-        title: String::from(display::TITLE),
         role_config: RoleConfig::LayerSurface {
             anchor: display::ANCHOR,
             layer: display::LAYER,
