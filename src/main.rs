@@ -22,7 +22,7 @@ fn render_pixels(pixels: &mut Pixels, state: &mut State) {
     state.display_height = pixels.height();
 
     if state.shown {
-        state.new_widths = Some(drawing::draw_display(state, pixels));
+        drawing::draw_display(state, pixels);
     } else {
         let display = Rectangle {
             top_left: (0, 0),
@@ -39,22 +39,26 @@ enum UserSignal {
     SIGUSR2,
 }
 
-fn tick_stats(state: &mut State, time_machine: &mut TimeMachine) {
+fn tick_stats(state: &mut State, time_machine: &mut TimeMachine) -> (bool, bool, bool, bool) {
+    let mut changed_stats = (false, false, false, false);
+
     if time_machine.tick_workspaces() {
-        state.set_workspaces();
+        changed_stats.0 = state.set_workspaces();
     }
 
     if time_machine.tick_time() {
-        state.set_time();
+        changed_stats.1 = state.set_time();
     }
 
     if time_machine.tick_power() {
-        state.set_power();
+        changed_stats.2 = state.set_power();
     }
 
     if time_machine.tick_volume() {
-        state.set_volume();
+        changed_stats.3 = state.set_volume();
     }
+
+    changed_stats
 }
 
 fn main() {
@@ -125,22 +129,16 @@ fn main() {
             Err(_) => {},
         }
 
-        tick_stats(&mut state, &mut time_machine);
+        let changed_stats = tick_stats(&mut state, &mut time_machine);
 
-        if let Some(new_widths) = state.new_widths {
+        if changed_stats.0 || changed_stats.1 || changed_stats.2 || changed_stats.3 {
             client_state.set_changed();
-
-            state.time.2 = new_widths.0;
-            state.power.2 = new_widths.1;
-            state.volume.2 = new_widths.2;
 
             let desired_width = state.desired_width();
 
             // We don't need to change the height since it doesn't
             // depend on anything that changes while running it
             client_state.set_size(desired_width as u32, state.display_height as u32);
-
-            state.new_widths = None;
         }
     }
 

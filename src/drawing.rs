@@ -1,17 +1,26 @@
-// TODO: update documentation to reflect the move to this file
-// like change the #arguments to include state
-
 use crate::{
     state::State,
     misc_types::{Rectangle, WorkspaceState},
     config,
 };
+use fontdue::Font;
 use wayland_client::{Pixels, Color};
 
 /// Samples in a grid centered at a the first point of length 1 pixel to check the
 /// distance to the second point. Returns a float representing how many of the samples
 /// were within the distance.
-fn sample_point((x1, y1): (usize, usize), (x2, y2): (usize, usize), radius: usize, samples: usize) -> f32 {
+/// # Arguments
+///
+/// * `(x1, y1)` - The point to sample around.
+/// * `(x2, y2)` - The point to sample the distance to.
+/// * `radius` - The distance to check against.
+/// * `sample_size` - The side length of the grid of sample points.
+///
+/// # Returns
+///
+/// * `f32` - The fraction of points around `(x1, y1)` that were within `radius` of
+///   `(x2, y2)`. This value should alway be between 0.0 and 1.0.
+fn sample_point((x1, y1): (usize, usize), (x2, y2): (usize, usize), radius: usize, sample_size: usize) -> f32 {
     const fn square_distance((x1, y1): (f32, f32), (x2, y2): (f32, f32)) -> f32 {
         (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
     }
@@ -22,11 +31,11 @@ fn sample_point((x1, y1): (usize, usize), (x2, y2): (usize, usize), radius: usiz
     // The number of sample points that were within range
     let mut num_inside: usize = 0;
 
-    for x in 0..samples {
-        for y in 0..samples {
+    for x in 0..sample_size {
+        for y in 0..sample_size {
             // We need to subtract 0.5 here so that the offsets goes from -0.5 to 0.5
-            let offset_x = x as f32 / samples as f32 - 0.5;
-            let offset_y = y as f32 / samples as f32 - 0.5;
+            let offset_x = x as f32 / sample_size as f32 - 0.5;
+            let offset_y = y as f32 / sample_size as f32 - 0.5;
 
             let square_dist = square_distance((x1 as f32 + offset_x, y1 as f32 + offset_y), (x2 as f32, y2 as f32));
 
@@ -40,7 +49,7 @@ fn sample_point((x1, y1): (usize, usize), (x2, y2): (usize, usize), radius: usiz
 
     // We need to divide by `samples * samples` because we're sampling inside a
     // `samples` by `samples` grid -- we need to square the side length to get the area
-    num_inside as f32 / (samples * samples) as f32
+    num_inside as f32 / (sample_size * sample_size) as f32
 }
 
 
@@ -49,16 +58,17 @@ fn sample_point((x1, y1): (usize, usize), (x2, y2): (usize, usize), radius: usiz
 /// and `crate::config::SPACE_WIDTH`.
 /// # Arguments
 ///
+/// * `font` - The font to rasterize the characters width.
 /// * `text` - The text to print.
 /// # Returns
 ///
 /// * `usize` - The width in pixels of the text.
-pub fn text_width(state: &State, text: &str) -> usize {
+pub fn text_width(font: &Font, text: &str) -> usize {
     use config::font;
 
     let mut current_x: usize = 0;
     for ch in text.chars() {
-        let (metrics, _) = state.font.rasterize(ch, font::FONT_SIZE as f32);
+        let (metrics, _) = font.rasterize(ch, font::FONT_SIZE as f32);
 
         current_x += metrics.width + font::LETTER_SPACING;
 
@@ -76,6 +86,7 @@ pub fn text_width(state: &State, text: &str) -> usize {
 /// Returns the width in pixels of the text drawn.
 /// # Arguments
 ///
+/// * `font` - The font to rasterize the characters width.
 /// * `pixels` - A mutable reference to the pixel buffer to draw onto.
 /// * `(x_coord, y_coord)` - The coordinates in the pixel buffer to draw the top-left
 ///   of the text at.
@@ -85,12 +96,12 @@ pub fn text_width(state: &State, text: &str) -> usize {
 /// # Returns
 ///
 /// * `usize` - The width in pixels of the text drawn.
-fn draw_text(state: &State, pixels: &mut Pixels, (x_coord, y_coord): (usize, usize), text: &str, text_color: Color, background_color: Color) -> usize {
+fn draw_text(font: &Font, pixels: &mut Pixels, (x_coord, y_coord): (usize, usize), text: &str, text_color: Color, background_color: Color) -> usize {
     use config::font;
 
     let mut current_x = x_coord;
     for ch in text.chars() {
-        let (metrics, bitmap) = state.font.rasterize(ch, font::FONT_SIZE as f32);
+        let (metrics, bitmap) = font.rasterize(ch, font::FONT_SIZE as f32);
 
         for (index, value) in bitmap.into_iter().enumerate() {
             let x = index % metrics.width;
@@ -104,9 +115,7 @@ fn draw_text(state: &State, pixels: &mut Pixels, (x_coord, y_coord): (usize, usi
             // Align the pixel's height correctly based on the metrics
             let pixel_y = (y_coord + y) as i32 - metrics.ymin + font::FONT_SIZE as i32 - metrics.height as i32;
 
-            if pixel_x < state.display_width && (pixel_y as usize) < state.display_height {
-                pixels.set(pixel_x, pixel_y as usize, color);
-            }
+            pixels.set(pixel_x, pixel_y as usize, color);
         }
 
         current_x += metrics.width + font::LETTER_SPACING;
@@ -143,32 +152,34 @@ pub fn draw_rect(pixels: &mut Pixels, rect: &Rectangle, color: Color) {
 /// * `pixels` - A mutable reference to the pixel buffer to draw the border onto.
 /// * `thickness` - The thickness of the border in pixels.
 /// * `color` - The color to draw to border in.
-fn draw_border(state: &State, pixels: &mut Pixels, thickness: usize, color: Color) {
+fn draw_border(pixels: &mut Pixels, thickness: usize, color: Color) {
+    let (width, height) = (pixels.width(), pixels.height());
+
     // Ensure that the thickness is not too large
-    if !(thickness < state.display_width / 2 && thickness < state.display_height / 2) {
+    if !(thickness < width / 2 && thickness < height / 2) {
         return;
     }
 
     for y in 0 .. thickness {
-        for x in 0 .. state.display_width {
+        for x in 0 .. width {
             pixels.set(x, y, color);
         }
     }
 
-    for y in state.display_height - thickness .. state.display_height {
-        for x in 0 .. state.display_width {
+    for y in height - thickness .. height {
+        for x in 0 .. width {
             pixels.set(x, y, color);
         }
     }
 
     for x in 0 .. thickness {
-        for y in 0 .. state.display_height {
+        for y in 0 .. height {
             pixels.set(x, y, color);
         }
     }
 
-    for x in state.display_width - thickness .. state.display_width {
-        for y in 0 .. state.display_height {
+    for x in width - thickness .. width {
+        for y in 0 .. height {
             pixels.set(x, y, color);
         }
     }
@@ -184,7 +195,7 @@ fn draw_border(state: &State, pixels: &mut Pixels, thickness: usize, color: Colo
 /// * `inside_color` - The color of the interior of the rectangle being rounded.
 /// * `border_color` - The color of the border of the rectangle being rounded.
 /// * `outside_color` - The color of the exterior of the rectangle being rounded.
-fn draw_border_rounding(state: &State, pixels: &mut Pixels, rect: &Rectangle, radius: usize, thickness: usize, (inside_color, border_color, outside_color): (Color, Color, Color)) {
+fn draw_border_rounding(pixels: &mut Pixels, rect: &Rectangle, radius: usize, thickness: usize, (inside_color, border_color, outside_color): (Color, Color, Color)) {
     const fn float_eq(x: f32, y: f32) -> bool {
         (x - y).abs() < f32::EPSILON
     }
@@ -192,9 +203,10 @@ fn draw_border_rounding(state: &State, pixels: &mut Pixels, rect: &Rectangle, ra
     use config::border;
 
     let outer_radius = radius + thickness;
+    let (width, height) = (pixels.width(), pixels.height());
 
     // If radius or thickness is too large, the function won't work as intended, so we have to check that the circles won't overlap
-    if !(outer_radius < state.display_width / 2 && outer_radius < state.display_height / 2) {
+    if !(outer_radius < width / 2 && outer_radius < height / 2) {
         return;
     }
 
@@ -283,11 +295,13 @@ fn draw_border_rounding(state: &State, pixels: &mut Pixels, rect: &Rectangle, ra
 /// * `radius` - The radius for the rounding circle at each of the corners.
 /// * `inside_color` - The color of the interior of the bubble being rounded.
 /// * `outside_color` - The color of the exterior of the bubble being rounded.
-fn draw_bubble_rounding(state: &State, pixels: &mut Pixels, rect: &Rectangle, radius: usize, inside_color: Color, outside_color: Color) {
+fn draw_bubble_rounding(pixels: &mut Pixels, rect: &Rectangle, radius: usize, inside_color: Color, outside_color: Color) {
     use config::workspaces;
 
+    let (width, height) = (pixels.width(), pixels.height());
+
     // If radius or thickness is too large, the function won't work as intended, so we have to check that the circles won't overlap
-    if !(radius < state.display_width / 2 && radius < state.display_height / 2) {
+    if !(radius < width / 2 && radius < height / 2) {
         return;
     }
 
@@ -331,17 +345,18 @@ fn draw_bubble_rounding(state: &State, pixels: &mut Pixels, rect: &Rectangle, ra
 /// * `rect` - A reference to the bubble rectangle to round the corners of and draw.
 /// * `inside_color` - The color of the interior of the bubble.
 /// * `outside_color` - The color of the exterior of the bubble.
-fn draw_bubble(state: &State, pixels: &mut Pixels, rect: &Rectangle, radius: usize, (inside_color, outside_color): (Color, Color)) {
+fn draw_bubble(pixels: &mut Pixels, rect: &Rectangle, radius: usize, (inside_color, outside_color): (Color, Color)) {
     // Draw the initial rectangle for the bubble
     draw_rect(pixels, rect, inside_color);
     // Round the corners of the bubble
-    draw_bubble_rounding(state, pixels, rect, radius, inside_color, outside_color);
+    draw_bubble_rounding(pixels, rect, radius, inside_color, outside_color);
 }
 
 /// Draws the stat texts in the order time, power, then volume from left to right
 /// to a pixel buffer. Returns the widths in pixels of each of the stat texts.
 /// # Arguments
 ///
+/// * `state` - The state for each of the stat texts.
 /// * `pixels` - A mutable reference to the pixel buffer to draw the stat texts onto.
 /// # Returns
 ///
@@ -365,9 +380,9 @@ pub fn draw_stats(state: &State, pixels: &mut Pixels) -> (usize, usize, usize) {
     let power_x_coord = offset + power_x_relative;
     let volume_x_coord = offset + volume_x_relative;
 
-    let time_width = draw_text(state, pixels, (time_x_coord, y_coord), &state.time.0, state.time.1, colors::BACKGROUND);
-    let power_width = draw_text(state, pixels, (power_x_coord, y_coord), &state.power.0, state.power.1, colors::BACKGROUND);
-    let volume_width = draw_text(state, pixels, (volume_x_coord, y_coord), &state.volume.0, state.volume.1, colors::BACKGROUND);
+    let time_width = draw_text(&state.font, pixels, (time_x_coord, y_coord), &state.time.0, state.time.1, colors::BACKGROUND);
+    let power_width = draw_text(&state.font, pixels, (power_x_coord, y_coord), &state.power.0, state.power.1, colors::BACKGROUND);
+    let volume_width = draw_text(&state.font, pixels, (volume_x_coord, y_coord), &state.volume.0, state.volume.1, colors::BACKGROUND);
 
     (time_width, power_width, volume_width)
 }
@@ -378,13 +393,14 @@ pub fn draw_stats(state: &State, pixels: &mut Pixels) -> (usize, usize, usize) {
 /// * `pixels` - A mutable reference to the pixel buffer to draw the workspace bubbles onto.
 /// * `workspaces` - A slice of `WorkspaceStates` of length `crate::config::COUNT`
 ///   representing the states of the relevant workspaces
-pub fn draw_workspace_bubbles(state: &State, pixels: &mut Pixels, workspaces: &[WorkspaceState]) {
+pub fn draw_workspace_bubbles(pixels: &mut Pixels, workspaces: &[WorkspaceState]) {
     use config::{font, padding, workspaces, colors};
 
     let y_coord: usize = padding::SIDES.top + font::FONT_SIZE as usize + padding::ROWS;
+    let width = pixels.width();
 
     for (index, workspace) in workspaces.iter().enumerate() {
-        let x_coord: usize = (state.display_width as f32 / 2.0 + (index as f32 - workspaces::COUNT as f32 / 2.0) * (workspaces::BUBBLE_WIDTH + padding::WORKSPACE_BUBBLES) as f32) as usize;
+        let x_coord: usize = (width as f32 / 2.0 + (index as f32 - workspaces::COUNT as f32 / 2.0) * (workspaces::BUBBLE_WIDTH + padding::WORKSPACE_BUBBLES) as f32) as usize;
 
         let color = match workspace {
             WorkspaceState::Active => colors::WORKSPACE_ACTIVE,
@@ -397,7 +413,7 @@ pub fn draw_workspace_bubbles(state: &State, pixels: &mut Pixels, workspaces: &[
             bottom_right: (x_coord + workspaces::BUBBLE_WIDTH, y_coord + workspaces::BUBBLE_HEIGHT),
         };
 
-        draw_bubble(state, pixels, &rect, workspaces::BUBBLE_RADIUS, (color, colors::BACKGROUND));
+        draw_bubble(pixels, &rect, workspaces::BUBBLE_RADIUS, (color, colors::BACKGROUND));
     }
 }
 
@@ -405,6 +421,7 @@ pub fn draw_workspace_bubbles(state: &State, pixels: &mut Pixels, workspaces: &[
 /// pixel buffer. Returns the widths in pixels of each of the stat texts.
 /// # Arguments
 ///
+/// * `state` - A reference to the state containing stat and font information.
 /// * `pixels` - A mutable reference to the pixel buffer to draw everything onto.
 pub fn draw_display(state: &State, pixels: &mut Pixels) -> (usize, usize, usize) {
     use config::{colors, border};
@@ -417,11 +434,11 @@ pub fn draw_display(state: &State, pixels: &mut Pixels) -> (usize, usize, usize)
     // Fill the display
     draw_rect(pixels, &display, colors::BACKGROUND);
     // Draw the initial rectangular border
-    draw_border(state,pixels, border::THICKNESS, colors::BORDER);
+    draw_border(pixels, border::THICKNESS, colors::BORDER);
     // Round the corners of the border
-    draw_border_rounding(state, pixels, &display, border::RADIUS, border::THICKNESS, (colors::BACKGROUND, colors::BORDER, colors::TRANSPARENT));
+    draw_border_rounding(pixels, &display, border::RADIUS, border::THICKNESS, (colors::BACKGROUND, colors::BORDER, colors::TRANSPARENT));
     // Draw the workspace bubbles
-    draw_workspace_bubbles(state, pixels, &state.workspaces);
+    draw_workspace_bubbles(pixels, &state.workspaces);
     // Draw the stats (time, volume, and power)
     draw_stats(state, pixels)
 }

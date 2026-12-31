@@ -14,11 +14,9 @@ pub struct State {
     pub font: Font,
     pub workspaces: Vec<WorkspaceState>,
     // Stores the string, color, and text width instead of the actual value for efficiency
-    pub time: (String, Color, usize),
-    pub power: (String, Color, usize),
-    pub volume: (String, Color, usize),
-    // This is for if the display is resized, in the order (time, power, volume)
-    pub new_widths: Option<(usize, usize, usize)>,
+    pub time: (String, Color, usize, (u8, u8)),
+    pub power: (String, Color, usize, (u8, bool)),
+    pub volume: (String, Color, usize, (u8, bool)),
 }
 
 impl State {
@@ -41,71 +39,22 @@ impl State {
     pub fn new() -> Self {
         use crate::{
             config::{workspaces, font},
-            stats,
+            stats, drawing,
         };
 
-        let mut state = Self {
-            // These will both be set in the render_pixels function
-            display_width: 0,
-            display_height: 0,
-            // Start the display as shown, instead of being hidden by default
-            shown: true,
-            font: {
-                let settings = FontSettings::default();
-                Font::from_bytes(font::FONT, settings).expect("font file should parse correctly")
-            },
-            // Initially fill the workspaces with WorkspaceState::Empty
-            workspaces: match stats::workspaces() {
-                Ok(workspaces) => workspaces,
-                Err(err) => {
-                    eprintln!("ERROR GETTING WORKSPACES (initializing): {err}");
-                    let mut workspaces = Vec::new();
-                    workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
-                    workspaces
-                }
-            },
-            // Initialize all of the stat texts to a sensible default
-            time: (String::new(), Color::default(), 0),
-            power: (String::new(), Color::default(), 0),
-            volume: (String::new(), Color::default(), 0),
-            // There shouldn't be any new widths directly as we initialize, of course
-            new_widths: None,
-        };
+        let font_settings = FontSettings::default();
+        let font = Font::from_bytes(font::FONT, font_settings).expect("font file should parse correctly");
 
-        state.set_stats();
-
-        state
-    }
-
-    /// Sets the stats of a `State` based on command outputs.
-    pub fn set_stats(&mut self) {
-        self.set_workspaces();
-        self.set_time();
-        self.set_power();
-        self.set_volume();
-    }
-
-    /// Sets the `workspaces` field of a `State`
-    pub fn set_workspaces(&mut self) {
-        use crate::{
-            config::workspaces,
-            stats,
-        };
-
-        self.workspaces = match stats::workspaces() {
+        // Initially fill the workspaces with WorkspaceState::Empty
+        let workspaces = match stats::workspaces() {
             Ok(workspaces) => workspaces,
             Err(err) => {
-                eprintln!("ERROR GETTING WORKSPACES: {err}");
+                eprintln!("ERROR GETTING WORKSPACES (initializing): {err}");
                 let mut workspaces = Vec::new();
                 workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
                 workspaces
             }
         };
-    }
-
-    /// Sets the `time` field of a `State`
-    pub fn set_time(&mut self) {
-        use crate::{stats, drawing};
 
         let time = match stats::time() {
             Ok(t) => t,
@@ -115,14 +64,8 @@ impl State {
             }
         };
         let formatted_time = config::format_time(time);
-        let time_width = drawing::text_width(self, &formatted_time);
-        self.time = (formatted_time, config::color_time(time), time_width);
-
-    }
-
-    /// Sets the `power` field of a `State`
-    pub fn set_power(&mut self) {
-        use crate::{stats, drawing};
+        let time_width = drawing::text_width(&font, &formatted_time);
+        let time_info = (formatted_time, config::color_time(time), time_width, time);
 
         let power = match stats::power() {
             Ok(pow) => pow,
@@ -132,12 +75,120 @@ impl State {
             },
         };
         let formatted_power = config::format_power(power);
-        let power_width = drawing::text_width(self, &formatted_power);
-        self.power = (formatted_power, config::color_power(power), power_width);
+        let power_width = drawing::text_width(&font, &formatted_power);
+        let power_info = (formatted_power, config::color_power(power), power_width, power);
+
+        let volume = match stats::volume() {
+            Ok(vol) => vol,
+            Err(err) => {
+                eprintln!("ERROR GETTING VOLUME (initializing): {err}");
+                (0, false)
+            }
+        };
+
+        let formatted_volume = config::format_volume(volume);
+        let volume_width = drawing::text_width(&font, &formatted_volume);
+        let volume_info = (formatted_volume, config::color_volume(volume), volume_width, volume);
+
+
+        Self {
+            // These will both be set in the render_pixels function
+            display_width: 0,
+            display_height: 0,
+            // Start the display as shown, instead of being hidden by default
+            shown: true,
+            font,
+            workspaces,
+            time: time_info,
+            power: power_info,
+            volume: volume_info,
+        }
     }
 
-    /// Sets the `volume` field of a `State`
-    pub fn set_volume(&mut self) {
+    /// Sets the `workspaces` field of a `State`.
+    /// # Returns
+    ///
+    /// * `bool` - Whether or not the workspaces vector was changed.
+    pub fn set_workspaces(&mut self) -> bool {
+        use crate::{
+            config::workspaces,
+            stats,
+        };
+
+        match stats::workspaces() {
+            Ok(workspaces) => {
+                if workspaces == self.workspaces {
+                    false
+                } else {
+                    self.workspaces = workspaces;
+                    true
+                }
+            },
+            Err(err) => {
+                eprintln!("ERROR GETTING WORKSPACES: {err}");
+                let mut workspaces = Vec::new();
+                workspaces.resize_with(workspaces::COUNT, || WorkspaceState::Empty);
+                self.workspaces = workspaces;
+                false
+            }
+        }
+    }
+
+    /// Sets the `time` field of a `State`.
+    /// # Returns
+    /// 
+    /// * `bool` - Whether or not the stored `time` was changed.
+    pub fn set_time(&mut self) -> bool {
+        use crate::{stats, drawing};
+
+        let time = match stats::time() {
+            Ok(t) => t,
+            Err(err) => {
+                eprintln!("ERROR GETTING TIME (initializing): {err}");
+                (0, 0)
+            }
+        };
+
+        if time == self.time.3 {
+            false
+        } else {
+            let formatted_time = config::format_time(time);
+            let time_width = drawing::text_width(&self.font, &formatted_time);
+            self.time = (formatted_time, config::color_time(time), time_width, time);
+            true
+        }
+    }
+
+    /// Sets the `power` field of a `State`.
+    /// # Returns
+    ///
+    /// * `bool` - Whether or not the stored `power` was changed.
+    pub fn set_power(&mut self) -> bool {
+        use crate::{stats, drawing};
+
+        let power = match stats::power() {
+            Ok(pow) => pow,
+            Err(err) => {
+                eprintln!("ERROR GETTING POWER (initializing): {err}");
+                (0, false)
+            },
+        };
+
+        if power == self.power.3 {
+            false
+        } else {
+            let formatted_power = config::format_power(power);
+            let power_width = drawing::text_width(&self.font, &formatted_power);
+            self.power = (formatted_power, config::color_power(power), power_width, power);
+            true
+        }
+    }
+
+    /// Sets the `volume` field of a `State`.
+    /// # Returns
+    ///
+    /// * `bool` - Whether or not the stored `volume` was changed.
+    pub fn set_volume(&mut self) -> bool {
         use crate::{stats, drawing};
 
         let volume = match stats::volume() {
@@ -147,9 +198,15 @@ impl State {
                 (0, false)
             }
         };
-        let formatted_volume = config::format_volume(volume);
-        let volume_width = drawing::text_width(self, &formatted_volume);
-        self.volume = (formatted_volume, config::color_volume(volume), volume_width);
+
+        if volume == self.volume.3 {
+            false
+        } else {
+            let formatted_volume = config::format_volume(volume);
+            let volume_width = drawing::text_width(&self.font, &formatted_volume);
+            self.volume = (formatted_volume, config::color_volume(volume), volume_width, volume);
+            true
+        }
     }
 
     /// Returns the width in pixels that the display should take up based on its padding,
