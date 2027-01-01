@@ -110,11 +110,7 @@ fn main() {
         }
     });
 
-    while client_state.display_dispatch() {
-        if client_state.should_close() {
-            break;
-        }
-
+    while !client_state.should_close() {
         match rx.try_recv() {
             Ok(UserSignal::SIGUSR1) => {
                 client_state.set_changed();
